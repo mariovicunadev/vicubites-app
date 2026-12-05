@@ -30,6 +30,7 @@ vi.mock("react-router", async (importOriginal) => ({
   useLoaderData: () => state.loader,
   useFetcher: () => ({ state: "idle", submit: vi.fn(), ...state.fetcher }),
   useRevalidator: () => ({ state: "idle", revalidate: vi.fn() }),
+  useSubmit: () => vi.fn(),
   useSearchParams: () => [new URLSearchParams(state.search)],
   Form: ({ children, ...props }: Record<string, unknown>) => createElement("form", props, children as never),
 }));
@@ -53,7 +54,7 @@ function load(locale: "en" | "es", over: Record<string, unknown> = {}) {
     error: null,
     locale,
     optedOutFilter: "hide",
-    hiddenCount: 2,
+    optedOutRows: 2,
     load: null,
     totalRows: 3,
     dueSoon: [row(1, "2026-11-12"), row(2, "2026-11-10", { optedOut: true })],
@@ -81,7 +82,9 @@ describe("Refill Radar presentation", () => {
     expect(html).not.toContain("customer 2 for Dog");
     expect(html).not.toContain("customer 3 for Dog");
     expect(html).toContain("Opted out");
-    expect(html).toContain("2 rows are hidden");
+    expect(html).toContain("2 customers turned reminders off: hidden.");
+    expect(html).not.toContain(">Apply<");
+    expect(html).toContain('aria-describedby="refill-opted-out-note"');
     expect(html).toContain('for="refill-opted-out"');
     expect(html.match(/scope="col"/g)?.length).toBeGreaterThan(10);
     expect(html).toContain("no daily schedule");
@@ -94,7 +97,7 @@ describe("Refill Radar presentation", () => {
     expect(html).toContain("Enviar recordatorio al cliente 1 para Perro");
     expect(html).toContain("20 nov 2026");
     expect(html).toContain("1.234");
-    expect(html).toContain("2 filas ocultas");
+    expect(html).toContain("2 clientes desactivaron los recordatorios: ocultos.");
     expect(html).not.toContain("Send");
   });
 
@@ -111,6 +114,24 @@ describe("Refill Radar presentation", () => {
     expect(html).toContain("Resend reminder to customer 1 for Dog");
     expect(html).toContain("Flow: Sent (Nov 4, 2026)");
     expect(html).not.toContain("Confirm resend");
+  });
+
+  it("after a send shows only what did not go out, never the raw counters", () => {
+    load("en");
+    const run = { sent: 0, alreadySent: 0, optedOut: 0, noEmail: 0, failed: 0 };
+    state.fetcher = { data: { error: null, runs: { KLAVIYO: { ...run, noEmail: 1 }, FLOW: { ...run, sent: 1 } } } };
+    const html = renderToStaticMarkup(createElement(RefillRadar));
+    expect(html).toContain("Klaviyo: not sent, the customer has no email address.");
+    expect(html).not.toContain("already sent 0");
+    expect(html).not.toContain("failed 0");
+  });
+
+  it("announces a clean send without visible counters", () => {
+    load("en");
+    const run = { sent: 1, alreadySent: 0, optedOut: 0, noEmail: 0, failed: 0 };
+    state.fetcher = { data: { error: null, runs: { KLAVIYO: run, FLOW: run } } };
+    const html = renderToStaticMarkup(createElement(RefillRadar));
+    expect(html).toContain('class="visually-hidden">Reminder sent.</p>');
   });
 
   it("keeps the language and embedded parameters in the filter form", () => {

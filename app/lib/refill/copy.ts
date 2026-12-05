@@ -4,7 +4,15 @@
  * same `RefillCopy` interface, so a missing key fails the typecheck.
  */
 
+import type { RowProblem } from "./row-outcome";
+
 export type RefillLocale = "en" | "es";
+
+/** One channel's run as a short line: only the counters that are not zero. */
+function runSummary(channel: string, parts: [number, string][], none: string): string {
+  const shown = parts.filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`);
+  return `${channel}: ${shown.length > 0 ? shown.join(" · ") : none}.`;
+}
 
 /** Maps any `es*` language tag to Spanish and everything else to English. */
 export function resolveRefillLocale(value: string | null | undefined): RefillLocale {
@@ -85,8 +93,8 @@ export interface RefillCopy {
     hide: string;
     show: string;
     only: string;
-    apply: string;
-    hidden: (count: number) => string;
+    /** Below the filter: how many customers turned reminders off and what the current choice does with them. */
+    note: (count: number, filter: "hide" | "show" | "only") => string;
   };
   /** Messages for `SendErrorCode`; other errors (Shopify, Klaviyo, Flow) show as raw text. */
   errors: Record<SendErrorCode, string>;
@@ -112,7 +120,10 @@ export interface RefillCopy {
     resendLabel: (adminId: string, pet: string) => string;
     confirmLabel: (adminId: string, pet: string) => string;
     cancelLabel: (adminId: string, pet: string) => string;
-    resultSent: (counts: RunCounts) => string;
+    /** Announced after a send; the row's badges show the new status. */
+    resultSent: string;
+    /** Shown when a channel did not deliver. */
+    problem: (channel: string, problem: RowProblem) => string;
   };
   preview: {
     button: string;
@@ -198,8 +209,13 @@ const en: RefillCopy = {
     hide: "Hide",
     show: "Show",
     only: "Only these",
-    apply: "Apply",
-    hidden: (count) => `${count} ${count === 1 ? "row is" : "rows are"} hidden because the customer turned reminders off.`,
+    note: (count, filter) => {
+      if (count === 0) return "No customer has turned reminders off.";
+      const customers = `${count} ${count === 1 ? "customer" : "customers"}`;
+      if (filter === "hide") return `${customers} turned reminders off: hidden.`;
+      if (filter === "only") return `Showing only the ${customers} who turned reminders off.`;
+      return `${customers} turned reminders off: shown with the "Opted out" badge.`;
+    },
   },
   errors: {
     invalid_customer: "The customer ID is not valid.",
@@ -239,8 +255,14 @@ const en: RefillCopy = {
     resendLabel: (adminId, pet) => `Resend reminder to customer ${adminId} for ${pet}`,
     confirmLabel: (adminId, pet) => `Confirm resend to customer ${adminId} for ${pet}`,
     cancelLabel: (adminId, pet) => `Cancel resend to customer ${adminId} for ${pet}`,
-    resultSent: (c) =>
-      `Reminder: sent ${c.sent} · already sent ${c.alreadySent} · opted out ${c.optedOut} · no email ${c.noEmail} · failed ${c.failed}.`,
+    resultSent: "Reminder sent.",
+    problem: (channel, problem) =>
+      ({
+        alreadySent: `${channel}: already sent for this run-out date.`,
+        optedOut: `${channel}: not sent, the customer turned reminders off.`,
+        noEmail: `${channel}: not sent, the customer has no email address.`,
+        failed: `${channel}: failed. Try again later.`,
+      })[problem],
   },
   preview: {
     button: "Preview reminders",
@@ -277,7 +299,13 @@ const en: RefillCopy = {
     flowOn: "Flow trigger on",
     sendDue: "Send due reminders",
     runLine: (channel, c) =>
-      `${channel}: sent ${c.sent} · already sent ${c.alreadySent} · opted out ${c.optedOut} · no email ${c.noEmail} · failed ${c.failed}.`,
+      runSummary(channel, [
+        [c.sent, "sent"],
+        [c.alreadySent, "already sent"],
+        [c.optedOut, "turned reminders off"],
+        [c.noEmail, "without email"],
+        [c.failed, "failed"],
+      ], "nothing to send"),
     channelSummary: (channel, sent, failed, lastRun) =>
       lastRun
         ? `${channel}: sent ${sent} · failed ${failed} · last run ${lastRun} UTC.`
@@ -350,9 +378,13 @@ const es: RefillCopy = {
     hide: "Ocultar",
     show: "Mostrar",
     only: "Solo estos",
-    apply: "Aplicar",
-    hidden: (count) =>
-      `${count} ${count === 1 ? "fila oculta" : "filas ocultas"} porque el cliente desactivó los recordatorios.`,
+    note: (count, filter) => {
+      if (count === 0) return "Ningún cliente desactivó los recordatorios.";
+      const customers = `${count} ${count === 1 ? "cliente desactivó" : "clientes desactivaron"}`;
+      if (filter === "hide") return `${customers} los recordatorios: ocultos.`;
+      if (filter === "only") return `Solo se muestran los ${count} que desactivaron los recordatorios.`;
+      return `${customers} los recordatorios: se muestran con la etiqueta "Sin recordatorios".`;
+    },
   },
   errors: {
     invalid_customer: "El ID del cliente no es válido.",
@@ -392,8 +424,14 @@ const es: RefillCopy = {
     resendLabel: (adminId, pet) => `Reenviar recordatorio al cliente ${adminId} para ${pet}`,
     confirmLabel: (adminId, pet) => `Confirmar reenvío al cliente ${adminId} para ${pet}`,
     cancelLabel: (adminId, pet) => `Cancelar reenvío al cliente ${adminId} para ${pet}`,
-    resultSent: (c) =>
-      `Recordatorio: enviados ${c.sent} · ya enviados ${c.alreadySent} · sin recordatorios ${c.optedOut} · sin correo ${c.noEmail} · fallidos ${c.failed}.`,
+    resultSent: "Recordatorio enviado.",
+    problem: (channel, problem) =>
+      ({
+        alreadySent: `${channel}: ya se envió para esta fecha de agotamiento.`,
+        optedOut: `${channel}: no se envió, el cliente desactivó los recordatorios.`,
+        noEmail: `${channel}: no se envió, el cliente no tiene correo.`,
+        failed: `${channel}: falló. Inténtalo de nuevo más tarde.`,
+      })[problem],
   },
   preview: {
     button: "Vista previa de recordatorios",
@@ -430,7 +468,13 @@ const es: RefillCopy = {
     flowOn: "Disparador de Flow activo",
     sendDue: "Enviar recordatorios pendientes",
     runLine: (channel, c) =>
-      `${channel}: enviados ${c.sent} · ya enviados ${c.alreadySent} · sin recordatorios ${c.optedOut} · sin correo ${c.noEmail} · fallidos ${c.failed}.`,
+      runSummary(channel, [
+        [c.sent, "enviados"],
+        [c.alreadySent, "ya enviados"],
+        [c.optedOut, "sin recordatorios"],
+        [c.noEmail, "sin correo"],
+        [c.failed, "fallidos"],
+      ], "nada que enviar"),
     channelSummary: (channel, sent, failed, lastRun) =>
       lastRun
         ? `${channel}: enviados ${sent} · fallidos ${failed} · última ejecución ${lastRun} UTC.`

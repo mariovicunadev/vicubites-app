@@ -4,7 +4,7 @@ import type {
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { Form, useFetcher, useLoaderData, useRevalidator, useSearchParams } from "react-router";
+import { Form, useFetcher, useLoaderData, useRevalidator, useSearchParams, useSubmit } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
 import { AdminApiError } from "../lib/admin/errors";
@@ -28,6 +28,7 @@ import { DUE_SOON_DAYS, REFERENCE_DAILY_KCAL } from "../lib/refill/forecast";
 import { connectRefillPixel, findRefillPixel, syncRefillPixel } from "../lib/refill/pixel.server";
 import { countOptedOut, optedOutCustomers } from "../lib/refill/preference.server";
 import type { PlannedReminder, ReminderRun } from "../lib/refill/reminder-plan";
+import { rowOutcome } from "../lib/refill/row-outcome";
 import {
   loadReminderPlan,
   loadReminderRows,
@@ -103,7 +104,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     error,
     locale: requestLocale(request),
     optedOutFilter,
-    hiddenCount: optedOutFilter === "hide" ? allRows.filter((row) => row.optedOut).length : 0,
+    optedOutRows: allRows.filter((row) => row.optedOut).length,
     load: loadView && {
       running: loadView.running || (load?.status === "COMPLETED" && !load.processedAt),
       failed: load?.status === "FAILED" ? (loadView.errorCode ?? "FAILED") : null,
@@ -156,7 +157,7 @@ export default function RefillRadar() {
     reminders,
     optedOut,
     optedOutFilter,
-    hiddenCount,
+    optedOutRows,
     locale: serverLocale,
     error: loadError,
   } = useLoaderData<typeof loader>();
@@ -169,6 +170,10 @@ export default function RefillRadar() {
   const copy = refillCopy(locale);
 
   const [searchParams] = useSearchParams();
+  const submitFilter = useSubmit();
+  // Local value so the select keeps focus and shows the choice at once while the page reloads its data.
+  const [filterValue, setFilterValue] = useState(optedOutFilter);
+  useEffect(() => setFilterValue(optedOutFilter), [optedOutFilter]);
   const fetcher = useFetcher<typeof action>();
   const rewriteFetcher = useFetcher<typeof action>();
   const rewritten = rewriteFetcher.data && "rewritten" in rewriteFetcher.data ? rewriteFetcher.data.rewritten : null;
@@ -259,23 +264,33 @@ export default function RefillRadar() {
       ) : (
         <>
           <section className="et-section">
-            <Form method="get" className="et-inline">
+            {/* The table filters as soon as the choice changes: no Apply button (filtering in place is not a change of context). */}
+            <Form method="get" className="et-filter">
               {KEPT_PARAMS.filter((name) => searchParams.has(name)).map((name) => (
                 <input key={name} type="hidden" name={name} value={searchParams.get(name) ?? ""} />
               ))}
               <div className="et-field">
                 <label htmlFor="refill-opted-out">{copy.filter.label}</label>
-                <select id="refill-opted-out" name="optedOut" className="et-input" defaultValue={optedOutFilter} key={optedOutFilter}>
+                <select
+                  id="refill-opted-out"
+                  name="optedOut"
+                  className="et-input"
+                  value={filterValue}
+                  aria-describedby="refill-opted-out-note"
+                  onChange={(event) => {
+                    setFilterValue(event.currentTarget.value as typeof optedOutFilter);
+                    submitFilter(event.currentTarget.form, { replace: true, preventScrollReset: true });
+                  }}
+                >
                   <option value="hide">{copy.filter.hide}</option>
                   <option value="show">{copy.filter.show}</option>
                   <option value="only">{copy.filter.only}</option>
                 </select>
               </div>
-              <button type="submit" className="et-button et-button--compact">
-                {copy.filter.apply}
-              </button>
+              <p id="refill-opted-out-note" className="et-filter__note" role="status">
+                {copy.filter.note(optedOutRows, optedOutFilter)}
+              </p>
             </Form>
-            {hiddenCount > 0 && <p className="muted">{copy.filter.hidden(hiddenCount)}</p>}
           </section>
           <section className="et-section" aria-labelledby="refill-due">
             <h2 id="refill-due" className="et-section__heading">
@@ -428,7 +443,7 @@ function ForecastTable({ rows, copy, withActions = false }: { rows: RefillRow[];
               </span>
             </td>
             <td>{petLabel(copy, row.species)}</td>
-            <td>{formatDay(copy, row.lastOrderOn)}</td>
+            <td className="nowrap">{formatDay(copy, row.lastOrderOn)}</td>
             <td>
               <span className="et-inline nowrap">
                 <span>{formatDay(copy, row.runOutOn)}</span>
@@ -440,7 +455,7 @@ function ForecastTable({ rows, copy, withActions = false }: { rows: RefillRow[];
             </td>
             <td>
               {row.reminder.map((line) => (
-                <div key={line.channel}>
+                <div key={line.channel} className="et-stack__item">
                   <span className={`et-badge et-badge--${lineTone(line)}`}>{reminderLineText(copy, line)}</span>
                 </div>
               ))}
@@ -487,7 +502,7 @@ function ReminderControl({ row, copy }: { row: RefillRow; copy: RefillCopy }) {
   const submit = (force: boolean) =>
     fetcher.submit({ intent: "send-reminder", customerId: row.customerId, species: row.species, force: String(force) }, { method: "post" });
   const data = fetcher.data;
-  const result = data && "runs" in data ? data.runs : null;
+  const result = data && "runs" in data && data.runs ? rowOutcome(data.runs) : null;
 
   return (
     <div>
@@ -533,7 +548,13 @@ function ReminderControl({ row, copy }: { row: RefillRow; copy: RefillCopy }) {
         </button>
       )}
       {data?.error && <p role="alert">{errorText(copy, data)}</p>}
-      {result && <p role="status">{runLines(copy, result).join(" ")}</p>}
+      {/* The badges show the new status: announce success quietly, show only what did not go out. */}
+      <p role="status" className={result && result.problems.length > 0 ? "et-row-note" : "visually-hidden"}>
+        {result &&
+          (result.problems.length > 0
+            ? result.problems.map(({ channel, problem }) => copy.row.problem(copy.channels[channel], problem)).join(" ")
+            : copy.row.resultSent)}
+      </p>
     </div>
   );
 }
