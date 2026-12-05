@@ -43,7 +43,11 @@ export function refillDueUniqueId(customerId: string, species: Species, runOutOn
   return `refill-due:${id}:${species}:${runOutOn}`;
 }
 
-export function refillDueEvent(reminder: RefillDue, now: Date): KlaviyoEventBody {
+/**
+ * `uniqueIdSuffix` gives a deliberate resend its own `unique_id`: with the original one
+ * Klaviyo would accept the request and silently ignore the event.
+ */
+export function refillDueEvent(reminder: RefillDue, now: Date, uniqueIdSuffix = ""): KlaviyoEventBody {
   return {
     data: {
       type: "event",
@@ -56,7 +60,7 @@ export function refillDueEvent(reminder: RefillDue, now: Date): KlaviyoEventBody
           days_of_food: reminder.daysOfFood,
         },
         time: now.toISOString(),
-        unique_id: refillDueUniqueId(reminder.customerId, reminder.species, reminder.runOutOn),
+        unique_id: refillDueUniqueId(reminder.customerId, reminder.species, reminder.runOutOn) + uniqueIdSuffix,
         metric: { data: { type: "metric", attributes: { name: REFILL_DUE_METRIC } } },
         profile: { data: { type: "profile", attributes: { email: reminder.email } } },
       },
