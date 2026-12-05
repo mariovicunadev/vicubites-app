@@ -2,7 +2,7 @@
 
 | Field     | Value |
 |-----------|-------|
-| Status    | In review |
+| Status    | Done (dev-store checks open) |
 | Branch    | `feature/026-refill-radar-controls` |
 
 
@@ -121,6 +121,7 @@ Related specs: Refill Radar forecasts and reminders (earlier Refill Radar specs)
 Rows and filter
 - [ ] Given a forecast with `lastOrderOn = 2026-11-20`, then `toRefillRow` returns it and the
       table shows it in the "Last order" column (unit test + dev-store check)
+      Open: owner dev-store check pending; required before the production release.
 - [x] Given a customer with `RefillPreference.reminders = false`, then their rows carry
       `optedOut: true` and an "Opted out" badge when shown
 - [x] `parseOptedOutFilter` returns `hide` for a missing, empty or unknown value, and
@@ -129,6 +130,7 @@ Rows and filter
 - [ ] Given `?optedOut=hide` with N opted-out rows, then the page says N rows are hidden and
       both tables omit them; the filter select has a visible label and keeps its value after
       submit
+      Open: owner dev-store check pending; required before the production release.
 
 Planning and counters
 - [x] `planReminders` returns, per forecast and connected channel: `opted_out` for an
@@ -161,6 +163,7 @@ Preview, send and resend
       (unit test)
 - [ ] Resend needs two clicks ("Resend", then "Confirm resend"); "Cancel" sends nothing and
       returns focus to "Resend"; the buttons of the row are disabled while its request runs
+      Open: owner dev-store check pending; required before the production release.
 - [x] The per-row button is absent for rows that are not due and reads "Send" or "Resend"
       depending on whether any channel already sent for the current run-out date; opted-out
       rows show no send button
@@ -187,6 +190,7 @@ Copy and languages (PRE-QA §1)
 - [ ] Dev-store check with the admin user in Spanish: the whole page reads in Spanish,
       including badges, the filter, the preview, the result line and the confirm step; then
       in English
+      Open: owner dev-store check pending; required before the production release.
 - [x] The copy states that there is no daily schedule yet and lists the paths that send
 - [x] The per-row Send/Resend button renders only on rows due within 14 days (unit or SSR
       test on a due and a later row), and the panel copy says so in both languages
@@ -196,10 +200,13 @@ Copy and languages (PRE-QA §1)
       document load of `/app/refill`. If it does not, the page with the admin in Spanish must
       still read fully in Spanish after hydration (from `shopify.config.locale`). The result
       is written in the PR description
+      Open: owner dev-store check pending; required before the production release.
+      Result: pending the owner check.
 
 Estudio Técnico and accessibility
 - [ ] Only existing `.et` kit classes and `s-page`; no new design tokens or colors; new
       badges reuse `et-badge` tones (`success`, `caution`, `critical`, `neutral`)
+      Open: owner dev-store check pending; required before the production release.
 - [x] Tables keep `<th scope="col">`; the result line and the preview container use
       `role="status"`; errors keep `role="alert"`
 - [x] One announced axe pass of `/app/refill` (SSR harness per `.claude/rules/app.md`, in
@@ -258,6 +265,9 @@ Gates
 
 ## Risks and open questions
 
+- Known limitation: the loader asks the Admin API for customer emails on every page load and
+  receives only customer IDs back. Acceptable for this version; caching it is a candidate for
+  the scheduler spec.
 - The `locale` query parameter arrives on the document load only; client navigations and
   fetcher posts don't carry it. The client switch to `shopify.config.locale` covers that, at
   the cost of a first paint in the server-resolved language when the two differ.
