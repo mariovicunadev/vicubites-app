@@ -121,9 +121,9 @@ Related specs: Refill Radar forecasts and reminders (earlier Refill Radar specs)
 Rows and filter
 - [ ] Given a forecast with `lastOrderOn = 2026-11-20`, then `toRefillRow` returns it and the
       table shows it in the "Last order" column (unit test + dev-store check)
-- [ ] Given a customer with `RefillPreference.reminders = false`, then their rows carry
+- [x] Given a customer with `RefillPreference.reminders = false`, then their rows carry
       `optedOut: true` and an "Opted out" badge when shown
-- [ ] `parseOptedOutFilter` returns `hide` for a missing, empty or unknown value, and
+- [x] `parseOptedOutFilter` returns `hide` for a missing, empty or unknown value, and
       `show` / `only` for those values; filtering returns no opted-out rows for `hide`, all
       rows for `show`, only opted-out rows for `only` (unit tests)
 - [ ] Given `?optedOut=hide` with N opted-out rows, then the page says N rows are hidden and
@@ -131,66 +131,66 @@ Rows and filter
       submit
 
 Planning and counters
-- [ ] `planReminders` returns, per forecast and connected channel: `opted_out` for an
+- [x] `planReminders` returns, per forecast and connected channel: `opted_out` for an
       opted-out customer (both channels), `no_email` on Klaviyo only for a customer with no
       email, `channel_off` on Klaviyo when no key is set, `already_sent` for a matching SENT
       row of that channel, `not_due` beyond 14 days, `send` otherwise (one unit test per
       outcome)
-- [ ] With `force`, `already_sent` becomes `send`; `opted_out`, `no_email` and
+- [x] With `force`, `already_sent` becomes `send`; `opted_out`, `no_email` and
       `channel_off` stay as they are (unit test)
-- [ ] `sendDueReminders` sends exactly the plan's `send` entries and returns
+- [x] `sendDueReminders` sends exactly the plan's `send` entries and returns
       `{ sent, alreadySent, optedOut, noEmail, failed }` per channel; the existing tests in
       `reminders.test.ts` are updated to these counters, and a case with one opted-out and
       one already-sent customer reports `optedOut: 1, alreadySent: 1` (no longer mixed)
-- [ ] A customer without an email adds 1 to Klaviyo `noEmail`, writes no `RefillReminder`
+- [x] A customer without an email adds 1 to Klaviyo `noEmail`, writes no `RefillReminder`
       row for Klaviyo, and still gets the Flow trigger (unit test)
-- [ ] `loadReminderPlan`'s email lookup returns only customer IDs: no value in its result
+- [x] `loadReminderPlan`'s email lookup returns only customer IDs: no value in its result
       or in the `preview-reminders` response contains `@` (unit test on the serialized
       response)
 
 Preview, send and resend
-- [ ] `preview-reminders` calls neither `createKlaviyoEvent` nor `fireRefillDue` and writes
+- [x] `preview-reminders` calls neither `createKlaviyoEvent` nor `fireRefillDue` and writes
       no `RefillReminder` row (unit test with mocks); the page lists customer ID link, pet,
       channel, what would be sent, days left and outcome
-- [ ] `send-reminder` with an invalid GID, an unknown species, or a forecast not due (or not
+- [x] `send-reminder` with an invalid GID, an unknown species, or a forecast not due (or not
       of this shop) returns an error and sends nothing (unit tests)
-- [ ] `send-reminder` with `force` for an opted-out customer sends nothing and reports
+- [x] `send-reminder` with `force` for an opted-out customer sends nothing and reports
       `optedOut: 1` (unit test)
-- [ ] A forced Klaviyo send with a fixed `now` uses a `unique_id` ending in `:resend-<now.getTime()>` and upserts the
+- [x] A forced Klaviyo send with a fixed `now` uses a `unique_id` ending in `:resend-<now.getTime()>` and upserts the
       row with the new `sentAt`; a normal send keeps `refill-due:<id>:<species>:<runOutOn>`
       (unit test)
 - [ ] Resend needs two clicks ("Resend", then "Confirm resend"); "Cancel" sends nothing and
       returns focus to "Resend"; the buttons of the row are disabled while its request runs
-- [ ] The per-row button is absent for rows that are not due and reads "Send" or "Resend"
+- [x] The per-row button is absent for rows that are not due and reads "Send" or "Resend"
       depending on whether any channel already sent for the current run-out date; opted-out
       rows show no send button
 
 Status column
-- [ ] Given SENT on Flow and FAILED on Klaviyo for the current `runOutOn`, then the cell shows
+- [x] Given SENT on Flow and FAILED on Klaviyo for the current `runOutOn`, then the cell shows
       both lines with the date and the stored error; rows of an older `runOutOn` are ignored
       (unit test of the join helper)
-- [ ] Given a due customer with nothing sent, then "Not sent yet"; not due: "Not due";
+- [x] Given a due customer with nothing sent, then "Not sent yet"; not due: "Not due";
       opted out: "Skipped: opted out" (unit test)
-- [ ] Stored errors are shown with any email address replaced by `[email]` and cut to 200
+- [x] Stored errors are shown with any email address replaced by `[email]` and cut to 200
       characters (unit test)
 
 Copy and languages (PRE-QA §1)
-- [ ] `copy.ts` exports `en` and `es` typed by one `RefillCopy` interface (`npm run typecheck`
+- [x] `copy.ts` exports `en` and `es` typed by one `RefillCopy` interface (`npm run typecheck`
       fails if a key is missing), and a test asserts that no `es` string equals its `en`
       string except an allowlist of brand names (Klaviyo, Flow, Refill Radar, "Refill Due")
-- [ ] No string literal visible to staff remains in `app/routes/app.refill.tsx` outside the
+- [x] No string literal visible to staff remains in `app/routes/app.refill.tsx` outside the
       copy module (grep of JSX text and `heading`/`aria-label` attributes in the diff)
-- [ ] `resolveRefillLocale`: `es`, `es-ES`, `es-419` → `es`; `en-US`, `fr`, empty → `en`
+- [x] `resolveRefillLocale`: `es`, `es-ES`, `es-419` → `es`; `en-US`, `fr`, empty → `en`
       (unit test)
-- [ ] Numbers and dates follow the language: `es` shows `1.234` and `20 nov 2026` style;
+- [x] Numbers and dates follow the language: `es` shows `1.234` and `20 nov 2026` style;
       `en` shows `1,234` and `Nov 20, 2026` style, both in UTC (unit test with fixed dates)
 - [ ] Dev-store check with the admin user in Spanish: the whole page reads in Spanish,
       including badges, the filter, the preview, the result line and the confirm step; then
       in English
-- [ ] The copy states that there is no daily schedule yet and lists the paths that send
-- [ ] The per-row Send/Resend button renders only on rows due within 14 days (unit or SSR
+- [x] The copy states that there is no daily schedule yet and lists the paths that send
+- [x] The per-row Send/Resend button renders only on rows due within 14 days (unit or SSR
       test on a due and a later row), and the panel copy says so in both languages
-- [ ] The Reminders panel copy contains none of the words consent, subscribe, subscription,
+- [x] The Reminders panel copy contains none of the words consent, subscribe, subscription,
       marketing, permission or legal, nor their Spanish equivalents (unit test on `copy.ts`)
 - [ ] Dev-store check: record whether the admin passes a `locale` query parameter on the
       document load of `/app/refill`. If it does not, the page with the admin in Spanish must
@@ -200,17 +200,17 @@ Copy and languages (PRE-QA §1)
 Estudio Técnico and accessibility
 - [ ] Only existing `.et` kit classes and `s-page`; no new design tokens or colors; new
       badges reuse `et-badge` tones (`success`, `caution`, `critical`, `neutral`)
-- [ ] Tables keep `<th scope="col">`; the result line and the preview container use
+- [x] Tables keep `<th scope="col">`; the result line and the preview container use
       `role="status"`; errors keep `role="alert"`
-- [ ] One announced axe pass of `/app/refill` (SSR harness per `.claude/rules/app.md`, in
+- [x] One announced axe pass of `/app/refill` (SSR harness per `.claude/rules/app.md`, in
       `en` and `es`, with the preview open and one row in confirm state): no violations;
       harness files deleted afterwards
 
 Gates
-- [ ] No new access scopes; no new Admin GraphQL operation (the email query is reused);
+- [x] No new access scopes; no new Admin GraphQL operation (the email query is reused);
       every changed operation validated against 2026-10 and typed by codegen
-- [ ] `npm run typecheck`, `npm run lint`, `npm test` and `npx react-router build` pass
-- [ ] Test data listed below was announced before creation and removed after the check
+- [x] `npm run typecheck`, `npm run lint`, `npm test` and `npx react-router build` pass
+- [x] Test data listed below was announced before creation and removed after the check
 
 ## Technical approach
 
