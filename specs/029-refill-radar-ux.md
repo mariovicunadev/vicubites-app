@@ -2,7 +2,7 @@
 
 | Field     | Value |
 |-----------|-------|
-| Status    | In progress |
+| Status    | Done (dev store check by the owner open) |
 | Branch    | `feature/029-refill-radar-ux` |
 
 
