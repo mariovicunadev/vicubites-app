@@ -53,11 +53,11 @@ intentionally deferred to its own spec; this one is markup only.
 - [ ] `runs` feedback line renders after "Send due reminders".
 - [ ] Empty state (`total === 0`) renders `.et-empty`; per-section empty copy
   ("No customer is due soon" / "Every forecast is due soon") still shows.
-- [ ] Customer links open `shopify://admin/customers/<id>` in `_top`.
+- [x] Customer links open `shopify://admin/customers/<id>` in `_top`. (verified 2026-12-05: source review of `app/routes/app.refill.tsx`, both customer links use `shopify://admin/customers/<id>` with `target="_top"`)
 - [ ] Keyboard focus outline on all `et-button`s/links; table `<th>` semantics;
   390 px: tables scroll horizontally, inline clusters wrap.
-- [ ] `prefers-reduced-motion`: no transitions. No selectors outside `.et`.
-- [ ] Access scopes: none added.
+- [x] `prefers-reduced-motion`: no transitions. No selectors outside `.et`. (verified 2026-12-05: `@media (prefers-reduced-motion: reduce)` in `estudio-tecnico.css` zeroes animation, transition and scroll durations; every selector in the stylesheet is scoped under `.et`)
+- [x] Access scopes: none added. (verified 2026-12-05: commit c72f3f5 touched no `shopify.app.toml`; the scopes are unchanged)
 - [ ] typecheck, lint, tests, build pass; announced axe pass on the SSR'd route
   (populated + empty) in isolated Chrome: no new violations.
 

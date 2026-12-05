@@ -127,10 +127,10 @@ Rows and filter
 - [x] `parseOptedOutFilter` returns `hide` for a missing, empty or unknown value, and
       `show` / `only` for those values; filtering returns no opted-out rows for `hide`, all
       rows for `show`, only opted-out rows for `only` (unit tests)
-- [ ] Given `?optedOut=hide` with N opted-out rows, then the page says N rows are hidden and
+- ~~Given `?optedOut=hide` with N opted-out rows, then the page says N rows are hidden and
       both tables omit them; the filter select has a visible label and keeps its value after
       submit
-      Open: owner dev-store check pending; required before the production release.
+      Open: owner dev-store check pending; required before the production release.~~ Superseded by spec 029: the opted-out count is shown as a note for every filter value, the filter applies on change and there is no Apply button.
 
 Planning and counters
 - [x] `planReminders` returns, per forecast and connected channel: `opted_out` for an
