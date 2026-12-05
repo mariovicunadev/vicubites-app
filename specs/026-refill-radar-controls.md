@@ -127,10 +127,10 @@ Rows and filter
 - [x] `parseOptedOutFilter` returns `hide` for a missing, empty or unknown value, and
       `show` / `only` for those values; filtering returns no opted-out rows for `hide`, all
       rows for `show`, only opted-out rows for `only` (unit tests)
-- [ ] Given `?optedOut=hide` with N opted-out rows, then the page says N rows are hidden and
+- ~~Given `?optedOut=hide` with N opted-out rows, then the page says N rows are hidden and
       both tables omit them; the filter select has a visible label and keeps its value after
       submit
-      Open: owner dev-store check pending; required before the production release.
+      Open: owner dev-store check pending; required before the production release.~~ Superseded by spec 029: the opted-out count is shown as a note for every filter value, the filter applies on change and there is no Apply button.
 
 Planning and counters
 - [x] `planReminders` returns, per forecast and connected channel: `opted_out` for an
@@ -204,9 +204,10 @@ Copy and languages (PRE-QA §1)
       Result: pending the owner check.
 
 Estudio Técnico and accessibility
-- [ ] Only existing `.et` kit classes and `s-page`; no new design tokens or colors; new
+- [x] Only existing `.et` kit classes and `s-page`; no new design tokens or colors; new
       badges reuse `et-badge` tones (`success`, `caution`, `critical`, `neutral`)
-      Open: owner dev-store check pending; required before the production release.
+      (verified 2026-12-05: the merge of this spec changed no stylesheet; its badges use `et-badge--success` and
+      `et-badge--neutral`; `nowrap`, `muted` and `issues` all have rules in `app/styles/estudio-tecnico.css`)
 - [x] Tables keep `<th scope="col">`; the result line and the preview container use
       `role="status"`; errors keep `role="alert"`
 - [x] One announced axe pass of `/app/refill` (SSR harness per `.claude/rules/app.md`, in
