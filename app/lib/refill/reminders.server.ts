@@ -7,7 +7,9 @@ import { createKlaviyoEvent } from "../klaviyo/client.server";
 import { refillDueEvent } from "../klaviyo/event";
 import { daysLeft, isDueSoon, type ForecastBasis, type Species } from "./forecast";
 import { optedOutCustomers } from "./preference.server";
-import { pendingFor, REMINDER_CHANNELS, type ReminderChannel } from "./reminder-channels";
+import type { SendErrorCode } from "./copy";
+import { REMINDER_CHANNELS, reminderKey, type ReminderChannel } from "./reminder-channels";
+import { countRun, planReminders, type PlannedReminder, type ReminderRuns } from "./reminder-plan";
 
 type AdminGraphql = AdminApiContext["graphql"];
 
@@ -30,15 +32,7 @@ const EMAIL_BATCH = 250;
 
 export type ReminderStatus = "SENT" | "FAILED";
 
-export interface ReminderRun {
-  sent: number;
-  /** Already sent for the same run-out date. */
-  skipped: number;
-  failed: number;
-}
-
-/** One run per channel; `null` when the channel isn't connected. */
-export type ReminderRuns = Record<ReminderChannel, ReminderRun | null>;
+export type { ReminderRun, ReminderRuns } from "./reminder-plan";
 
 /** The Klaviyo private key, from the server environment; null when Klaviyo isn't connected. */
 export function klaviyoKey(): string | null {
@@ -59,10 +53,15 @@ async function customerEmails(graphql: AdminGraphql, customerIds: string[]): Pro
   return emails;
 }
 
-type DueForecast = Awaited<ReturnType<typeof prisma.refillForecast.findMany>>[number];
+/** Customer IDs that have an email address; the addresses themselves are dropped here. */
+export async function customersWithEmail(graphql: AdminGraphql, customerIds: string[]): Promise<Set<string>> {
+  return new Set((await customerEmails(graphql, customerIds)).keys());
+}
+
+type StoredForecast = Awaited<ReturnType<typeof prisma.refillForecast.findMany>>[number];
 
 interface Delivery {
-  forecast: DueForecast;
+  forecast: StoredForecast;
   daysLeft: number;
 }
 
@@ -71,11 +70,14 @@ type Deliver = (delivery: Delivery) => Promise<void>;
 
 async function klaviyoDelivery(
   graphql: AdminGraphql,
-  pending: readonly DueForecast[],
+  targets: readonly StoredForecast[],
   apiKey: string,
   now: Date,
+  force: boolean,
 ): Promise<Deliver> {
-  const emails = await customerEmails(graphql, [...new Set(pending.map((f) => f.customerId))]);
+  const emails = await customerEmails(graphql, [...new Set(targets.map((f) => f.customerId))]);
+  // A deliberate resend needs its own unique_id: Klaviyo ignores a repeated one.
+  const suffix = force ? `:resend-${now.getTime()}` : "";
   return async ({ forecast, daysLeft: left }) => {
     const email = emails.get(forecast.customerId);
     if (!email) throw new Error("The customer has no email address.");
@@ -92,6 +94,7 @@ async function klaviyoDelivery(
           daysLeft: left,
         },
         now,
+        suffix,
       ),
     );
   };
@@ -108,44 +111,98 @@ function flowDelivery(graphql: AdminGraphql): Deliver {
     });
 }
 
+export interface PlanOptions {
+  customerId?: string;
+  species?: Species;
+  now?: Date;
+  /** Resend what a channel already delivered. */
+  force?: boolean;
+}
+
+export interface LoadedPlan {
+  plan: PlannedReminder[];
+  /** The stored forecasts the plan refers to. */
+  forecasts: StoredForecast[];
+  runs: ReminderRuns;
+  today: string;
+}
+
 /**
- * Delivers every due-soon forecast of the shop (or of one customer) on each
- * connected channel: a `Refill Due` event in Klaviyo and the `Refill due`
- * Flow trigger. Each channel is deduplicated and recorded on its own, so a
- * failure in one never blocks the other. Flow needs no key: it is always on.
- * Customers who turned reminders off in checkout are skipped on both channels.
+ * Gathers what `planReminders` needs: forecasts, delivered reminders, opt-outs
+ * and which customers have an email (IDs only). Reads, never writes or sends.
+ */
+export async function loadReminderPlan(
+  graphql: AdminGraphql,
+  shop: string,
+  { customerId, species, now = new Date(), force = false }: PlanOptions = {},
+): Promise<LoadedPlan> {
+  const apiKey = klaviyoKey();
+  const channels: ReminderChannel[] = apiKey ? ["KLAVIYO", "FLOW"] : ["FLOW"];
+  const today = now.toISOString().slice(0, 10);
+
+  const forecasts = await prisma.refillForecast.findMany({
+    where: { shop, ...(customerId ? { customerId } : {}), ...(species ? { species } : {}) },
+  });
+  const due = forecasts.filter((forecast) => isDueSoon(forecast, today));
+  if (due.length === 0) {
+    const plan = planReminders({ forecasts, sent: [], optedOut: new Set(), withEmail: new Set(), channels, today, force });
+    return { plan, forecasts, runs: countRun(plan, channels), today };
+  }
+
+  const dueCustomers = [...new Set(due.map((f) => f.customerId))];
+  const optedOut = await optedOutCustomers(shop, dueCustomers);
+  const sent = await prisma.refillReminder.findMany({
+    where: { shop, status: "SENT", customerId: { in: dueCustomers } },
+    select: { customerId: true, species: true, runOutOn: true, channel: true },
+  });
+
+  // Only customers a Klaviyo event could still go to need an email lookup.
+  let withEmail = new Set<string>();
+  if (apiKey) {
+    const delivered = new Set(sent.filter((r) => r.channel === "KLAVIYO").map(reminderKey));
+    const lookup = [
+      ...new Set(
+        due
+          .filter((f) => !optedOut.has(f.customerId) && (force || !delivered.has(reminderKey(f))))
+          .map((f) => f.customerId),
+      ),
+    ];
+    if (lookup.length > 0) withEmail = await customersWithEmail(graphql, lookup);
+  }
+
+  const plan = planReminders({ forecasts, sent, optedOut, withEmail, channels, today, force });
+  return { plan, forecasts, runs: countRun(plan, channels), today };
+}
+
+/**
+ * Delivers the plan's `send` entries: a `Refill Due` event in Klaviyo and the
+ * `Refill due` Flow trigger. Each channel is recorded on its own, so a failure
+ * in one never blocks the other. Flow needs no key: it is always on. Opted-out
+ * customers, missing emails and disconnected channels are never sent, even with `force`.
  */
 export async function sendDueReminders(
   graphql: AdminGraphql,
   shop: string,
-  { customerId, now = new Date() }: { customerId?: string; now?: Date } = {},
+  options: PlanOptions = {},
 ): Promise<ReminderRuns> {
+  const { now = new Date(), force = false } = options;
   const apiKey = klaviyoKey();
-  const runs: ReminderRuns = { KLAVIYO: apiKey ? emptyRun() : null, FLOW: emptyRun() };
-
-  const today = now.toISOString().slice(0, 10);
-  const dueSoon = (await prisma.refillForecast.findMany({ where: { shop, ...(customerId ? { customerId } : {}) } }))
-    .filter((forecast) => isDueSoon(forecast, today));
-  if (dueSoon.length === 0) return runs;
-  const optedOut = await optedOutCustomers(shop, [...new Set(dueSoon.map((f) => f.customerId))]);
-  const forecasts = dueSoon.filter((forecast) => !optedOut.has(forecast.customerId));
-
-  const sent = await prisma.refillReminder.findMany({
-    where: { shop, status: "SENT", customerId: { in: [...new Set(forecasts.map((f) => f.customerId))] } },
-    select: { customerId: true, species: true, runOutOn: true, channel: true },
-  });
+  const { plan, forecasts, runs, today } = await loadReminderPlan(graphql, shop, options);
+  const byKey = new Map(forecasts.map((forecast) => [reminderKey(forecast), forecast]));
 
   for (const channel of REMINDER_CHANNELS) {
     const run = runs[channel];
     if (!run) continue;
-    const pending = pendingFor(channel, forecasts, sent);
-    // Already delivered, or the customer turned reminders off.
-    run.skipped = dueSoon.length - pending.length;
+    const pending = plan
+      .filter((entry) => entry.channel === channel && entry.outcome === "send")
+      .map((entry) => byKey.get(reminderKey(entry)))
+      .filter((forecast): forecast is StoredForecast => forecast !== undefined);
     if (pending.length === 0) continue;
 
     let deliver: Deliver;
     try {
-      deliver = channel === "KLAVIYO" ? await klaviyoDelivery(graphql, pending, apiKey ?? "", now) : flowDelivery(graphql);
+      deliver =
+        channel === "KLAVIYO" ? await klaviyoDelivery(graphql, pending, apiKey ?? "", now, force) : flowDelivery(graphql);
     } catch (cause) {
       // Setting up a channel (reading emails) failed: count its reminders as failed, keep the other channel going.
       run.failed += pending.length;
@@ -174,8 +231,55 @@ export async function sendDueReminders(
   return runs;
 }
 
-function emptyRun(): ReminderRun {
-  return { sent: 0, skipped: 0, failed: 0 };
+const CUSTOMER_GID = /^gid:\/\/shopify\/Customer\/\d+$/;
+
+/** A validation failure is a code the page translates; `error` repeats it for callers that only read `error`. */
+export type SendOneResult = { error: SendErrorCode; errorCode: SendErrorCode } | { error: null; runs: ReminderRuns };
+
+const fail = (code: SendErrorCode): SendOneResult => ({ error: code, errorCode: code });
+
+/**
+ * Sends (or, with `force`, resends) one customer's reminder for one species.
+ * Validates the input and that a due-soon forecast of this shop exists first.
+ */
+export async function sendOneReminder(
+  graphql: AdminGraphql,
+  shop: string,
+  input: { customerId: unknown; species: unknown; force?: boolean; now?: Date },
+): Promise<SendOneResult> {
+  const { customerId, species, force = false, now = new Date() } = input;
+  if (typeof customerId !== "string" || !CUSTOMER_GID.test(customerId)) return fail("invalid_customer");
+  if (species !== "dog" && species !== "cat") return fail("invalid_species");
+  const forecast = await prisma.refillForecast.findFirst({ where: { shop, customerId, species } });
+  if (!forecast || !isDueSoon(forecast, now.toISOString().slice(0, 10))) {
+    return fail("not_due");
+  }
+  return { error: null, runs: await sendDueReminders(graphql, shop, { customerId, species, now, force }) };
+}
+
+/** One preview line: what a run would do. No name, no email. */
+export interface PreviewRow {
+  customerId: string;
+  species: string;
+  channel: ReminderChannel;
+  daysLeft: number;
+  outcome: PlannedReminder["outcome"];
+}
+
+/** What "Send due reminders" would do now. Reads only: nothing is sent or written. */
+export async function previewReminders(graphql: AdminGraphql, shop: string, now = new Date()): Promise<PreviewRow[]> {
+  const { plan } = await loadReminderPlan(graphql, shop, { now });
+  return plan
+    .filter((entry) => entry.outcome !== "not_due")
+    .map(({ customerId, species, channel, daysLeft: left, outcome }) => ({ customerId, species, channel, daysLeft: left, outcome }));
+}
+
+/** Stored delivery results of the shop, for the status column. */
+export function loadReminderRows(shop: string) {
+  return prisma.refillReminder.findMany({
+    where: { shop },
+    select: { customerId: true, species: true, runOutOn: true, channel: true, status: true, error: true, sentAt: true },
+  });
 }
 
 export interface ChannelStatus {
