@@ -1,36 +1,74 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { useFetcher, useLoaderData, useRevalidator } from "react-router";
+import { Form, useFetcher, useLoaderData, useRevalidator } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
 import { AdminApiError } from "../lib/admin/errors";
 import { getAppUrl } from "../lib/app-url.server";
 import { refreshStaleJobs } from "../lib/bulk/jobs.server";
 import { toJobView } from "../lib/bulk/job-view";
+import { legacyId } from "../lib/health/product";
+import {
+  formatDate,
+  formatNumber,
+  localeFromAcceptLanguage,
+  refillCopy,
+  resolveRefillLocale,
+  type RefillCopy,
+  type RefillLocale,
+} from "../lib/refill/copy";
 import { FUNNEL_DAYS } from "../lib/refill/events";
 import { loadReminderMetrics } from "../lib/refill/events.server";
 import { DUE_SOON_DAYS, REFERENCE_DAILY_KCAL } from "../lib/refill/forecast";
 import { connectRefillPixel, findRefillPixel, syncRefillPixel } from "../lib/refill/pixel.server";
-import { countOptedOut } from "../lib/refill/preference.server";
-import { loadReminderStatus, sendDueReminders, type ChannelStatus } from "../lib/refill/reminders.server";
+import { countOptedOut, optedOutCustomers } from "../lib/refill/preference.server";
+import type { PlannedReminder, ReminderRun } from "../lib/refill/reminder-plan";
+import {
+  loadReminderPlan,
+  loadReminderRows,
+  loadReminderStatus,
+  previewReminders,
+  sendDueReminders,
+  sendOneReminder,
+  type ChannelStatus,
+  type PreviewRow,
+} from "../lib/refill/reminders.server";
 import { loadMissingDefinitions } from "../lib/refill/definitions.server";
 import { loadForecasts, processLatestRefillLoad, rewriteForecasts, startRefillLoad } from "../lib/refill/store.server";
-import { toRefillRow, type RefillRow } from "../lib/refill/view";
+import {
+  filterRows,
+  hasSent,
+  lineTone,
+  outcomeText,
+  parseOptedOutFilter,
+  reminderLineText,
+  reminderStatus,
+  toRefillRow,
+  type RefillRow,
+} from "../lib/refill/view";
 import { authenticate } from "../shopify.server";
 
 const POLL_INTERVAL_MS = 3000;
 
+/** The `locale` query parameter, then `Accept-Language`, then English. */
+function requestLocale(request: Request): RefillLocale {
+  const param = new URL(request.url).searchParams.get("locale");
+  return param ? resolveRefillLocale(param) : localeFromAcceptLanguage(request.headers.get("accept-language"));
+}
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
+  const optedOutFilter = parseOptedOutFilter(new URL(request.url).searchParams.get("optedOut"));
 
   let error: string | null = null;
   let load = null;
   let pixelConnected = false;
   let missingDefinitions: { key: string; type: string }[] = [];
+  let plan: PlannedReminder[] = [];
   try {
     missingDefinitions = await loadMissingDefinitions(admin.graphql);
     await refreshStaleJobs(admin.graphql, session.shop);
@@ -39,21 +77,34 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // The app's URL changes with each development tunnel: keep the pixel pointed at it.
     if (pixel) await syncRefillPixel(admin.graphql, pixel, getAppUrl());
     pixelConnected = pixel !== null;
+    // What a run would do with each due customer. Reads only: nothing is sent.
+    plan = (await loadReminderPlan(admin.graphql, session.shop)).plan;
   } catch (caught) {
     if (!(caught instanceof AdminApiError)) throw caught;
     error = caught.message;
   }
 
   const today = new Date().toISOString().slice(0, 10);
-  const rows = (await loadForecasts(session.shop)).map((forecast) => toRefillRow(forecast, today));
+  const forecasts = await loadForecasts(session.shop);
+  const optedOutIds = await optedOutCustomers(session.shop, [...new Set(forecasts.map((f) => f.customerId))]);
+  const stored = await loadReminderRows(session.shop);
+  const allRows = forecasts.map((forecast) => {
+    const row = toRefillRow(forecast, today, { optedOut: optedOutIds.has(forecast.customerId) });
+    return { ...row, reminder: reminderStatus(row, stored, plan) };
+  });
+  const rows = filterRows(allRows, optedOutFilter);
   const loadView = load ? toJobView(load) : null;
   return {
     error,
+    locale: requestLocale(request),
+    optedOutFilter,
+    hiddenCount: optedOutFilter === "hide" ? allRows.filter((row) => row.optedOut).length : 0,
     load: loadView && {
       running: loadView.running || (load?.status === "COMPLETED" && !load.processedAt),
       failed: load?.status === "FAILED" ? (loadView.errorCode ?? "FAILED") : null,
       completedAt: loadView.completedAt,
     },
+    totalRows: allRows.length,
     dueSoon: rows.filter((row) => row.dueSoon),
     later: rows.filter((row) => !row.dueSoon),
     pixelConnected,
@@ -66,11 +117,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
-  const intent = (await request.formData()).get("intent");
+  const form = await request.formData();
+  const intent = form.get("intent");
   try {
     if (intent === "connect-pixel") await connectRefillPixel(admin.graphql, getAppUrl());
     else if (intent === "send-reminders") return { error: null, runs: await sendDueReminders(admin.graphql, session.shop) };
-    else if (intent === "rewrite-forecasts") return { error: null, rewritten: await rewriteForecasts(admin.graphql, session.shop) };
+    else if (intent === "preview-reminders") {
+      return { error: null, preview: await previewReminders(admin.graphql, session.shop) };
+    } else if (intent === "send-reminder") {
+      return await sendOneReminder(admin.graphql, session.shop, {
+        customerId: form.get("customerId"),
+        species: form.get("species"),
+        force: form.get("force") === "true",
+      });
+    } else if (intent === "rewrite-forecasts") return { error: null, rewritten: await rewriteForecasts(admin.graphql, session.shop) };
     else await startRefillLoad(admin.graphql, session.shop);
     return { error: null };
   } catch (error) {
@@ -80,19 +140,49 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function RefillRadar() {
-  const { load, dueSoon, later, pixelConnected, missingDefinitions, funnel, reminders, optedOut, error: loadError } =
-    useLoaderData<typeof loader>();
+  const {
+    load,
+    dueSoon,
+    later,
+    totalRows,
+    pixelConnected,
+    missingDefinitions,
+    funnel,
+    reminders,
+    optedOut,
+    optedOutFilter,
+    hiddenCount,
+    locale: serverLocale,
+    error: loadError,
+  } = useLoaderData<typeof loader>();
+  // The admin passes `locale` on the document load only: switch to App Bridge's language after hydration.
+  const [locale, setLocale] = useState<RefillLocale>(serverLocale);
+  useEffect(() => {
+    const tag = typeof shopify !== "undefined" ? shopify.config?.locale : undefined;
+    if (tag) setLocale(resolveRefillLocale(tag));
+  }, []);
+  const copy = refillCopy(locale);
+
   const fetcher = useFetcher<typeof action>();
   const rewriteFetcher = useFetcher<typeof action>();
   const rewritten = rewriteFetcher.data && "rewritten" in rewriteFetcher.data ? rewriteFetcher.data.rewritten : null;
   const pixelFetcher = useFetcher<typeof action>();
   const reminderFetcher = useFetcher<typeof action>();
+  const previewFetcher = useFetcher<typeof action>();
+  const [previewOpen, setPreviewOpen] = useState(false);
   const runs = reminderFetcher.data && "runs" in reminderFetcher.data ? reminderFetcher.data.runs : null;
+  const preview = previewFetcher.data && "preview" in previewFetcher.data ? previewFetcher.data.preview : null;
   const revalidator = useRevalidator();
   const running = fetcher.state !== "idle" || Boolean(load?.running);
   const error =
-    fetcher.data?.error ?? pixelFetcher.data?.error ?? reminderFetcher.data?.error ?? rewriteFetcher.data?.error ?? loadError;
-  const total = dueSoon.length + later.length;
+    fetcher.data?.error ??
+    pixelFetcher.data?.error ??
+    reminderFetcher.data?.error ??
+    rewriteFetcher.data?.error ??
+    previewFetcher.data?.error ??
+    loadError;
+  const total = totalRows;
+  const number = (value: number) => formatNumber(locale, value);
 
   useEffect(() => {
     if (!load?.running) return;
@@ -103,7 +193,7 @@ export default function RefillRadar() {
   }, [load?.running, revalidator]);
 
   return (
-    <s-page heading="Refill Radar">
+    <s-page heading={copy.heading}>
       <div className="et-actions">
         <button
           type="button"
@@ -111,7 +201,7 @@ export default function RefillRadar() {
           onClick={() => rewriteFetcher.submit({ intent: "rewrite-forecasts" }, { method: "post" })}
           disabled={running || rewriteFetcher.state !== "idle"}
         >
-          Rewrite forecasts
+          {copy.actions.rewrite}
         </button>
         <button
           type="button"
@@ -119,97 +209,103 @@ export default function RefillRadar() {
           onClick={() => fetcher.submit({ intent: "rebuild" }, { method: "post" })}
           disabled={running}
         >
-          Rebuild from orders
+          {copy.actions.rebuild}
         </button>
       </div>
 
       {missingDefinitions.length > 0 && (
         <div className="et-banner et-banner--warning" role="alert">
-          <strong>Customer metafield definitions are missing</strong>
-          The store lacks {missingDefinitions.map((definition) => `${definition.key} (${definition.type})`).join(", ")}.
-          Reminders, the Reorder button or the refill reward stop working without them. Deploy a new app
-          version that changes those entries in the app configuration, then rewrite forecasts.
+          <strong>{copy.banners.missingTitle}</strong>
+          {copy.banners.missingBody(missingDefinitions.map((definition) => `${definition.key} (${definition.type})`).join(", "))}
         </div>
       )}
       {rewritten !== null && (
         <div className="et-banner et-banner--success" role="status">
-          <strong>Forecasts rewritten</strong>
-          {rewritten} customers updated from stored purchases. No reminders were sent.
+          <strong>{copy.banners.rewrittenTitle}</strong>
+          {copy.banners.rewrittenBody(rewritten ?? 0)}
         </div>
       )}
 
       {error && (
         <div className="et-banner" role="alert">
-          <strong>Refill Radar could not be updated</strong>
+          <strong>{copy.banners.errorTitle}</strong>
           {error}
         </div>
       )}
       {load?.failed && (
         <div className="et-banner" role="alert">
-          <strong>The last rebuild failed</strong>
-          Shopify reported {load.failed}. Rebuild again.
+          <strong>{copy.banners.rebuildFailedTitle}</strong>
+          {copy.banners.rebuildFailedBody(load.failed)}
         </div>
       )}
       {running && (
         <div className="et-banner et-banner--info" role="status">
-          <strong>Rebuild in progress</strong>
-          Reading orders through a bulk operation. Forecasts appear here when it finishes.
+          <strong>{copy.banners.rebuildRunningTitle}</strong>
+          {copy.banners.rebuildRunningBody}
         </div>
       )}
 
       {total === 0 ? (
         <div className="et-panel et-empty">
-          <h3>No forecasts yet</h3>
-          <p>
-            Rebuild from orders to forecast when each customer&apos;s dry food runs out. New
-            orders update the forecast as they arrive.
-          </p>
+          <h3>{copy.empty.title}</h3>
+          <p>{copy.empty.body}</p>
         </div>
       ) : (
         <>
+          <section className="et-section">
+            <Form method="get" className="et-inline">
+              <div className="et-field">
+                <label htmlFor="refill-opted-out">{copy.filter.label}</label>
+                <select id="refill-opted-out" name="optedOut" className="et-input" defaultValue={optedOutFilter} key={optedOutFilter}>
+                  <option value="hide">{copy.filter.hide}</option>
+                  <option value="show">{copy.filter.show}</option>
+                  <option value="only">{copy.filter.only}</option>
+                </select>
+              </div>
+              <button type="submit" className="et-button et-button--compact">
+                {copy.filter.apply}
+              </button>
+            </Form>
+            {hiddenCount > 0 && <p className="muted">{copy.filter.hidden(hiddenCount)}</p>}
+          </section>
           <section className="et-section" aria-labelledby="refill-due">
             <h2 id="refill-due" className="et-section__heading">
-              Due within {DUE_SOON_DAYS} days
+              {copy.sections.dueHeading(DUE_SOON_DAYS)}
             </h2>
             {dueSoon.length === 0 ? (
               <div className="et-panel et-copy">
-                <p>No customer is due soon.</p>
+                <p>{copy.sections.dueNone}</p>
               </div>
             ) : (
               <div className="et-panel et-table__scroll">
-                <ForecastTable rows={dueSoon} />
+                <ForecastTable rows={dueSoon} copy={copy} withActions />
               </div>
             )}
           </section>
           <section className="et-section" aria-labelledby="refill-later">
             <h2 id="refill-later" className="et-section__heading">
-              Later
+              {copy.sections.laterHeading}
             </h2>
             {later.length === 0 ? (
               <div className="et-panel et-copy">
-                <p>Every forecast is due soon.</p>
+                <p>{copy.sections.laterNone}</p>
               </div>
             ) : (
               <div className="et-panel et-table__scroll">
-                <ForecastTable rows={later} />
+                <ForecastTable rows={later} copy={copy} />
               </div>
             )}
           </section>
           <section className="et-section" aria-labelledby="refill-reorders">
             <h2 id="refill-reorders" className="et-section__heading">
-              Reorders, last {FUNNEL_DAYS} days
+              {copy.reorders.heading(FUNNEL_DAYS)}
             </h2>
             <div className="et-panel et-copy">
-              <p>
-                Dry food reorders from returning customers: {funnel.repeatOrders}.
-              </p>
-              <p>
-                Storefront reminders: browsers that saw one: {funnel.viewed} · clicked Reorder:{" "}
-                {funnel.clicked} · reordered after a reminder: {funnel.reorders}.
-              </p>
+              <p>{copy.reorders.repeat(number(funnel.repeatOrders))}</p>
+              <p>{copy.reorders.storefront(number(funnel.viewed), number(funnel.clicked), number(funnel.reorders))}</p>
               <p className="et-inline" role="group">
                 <span className={`et-badge et-badge--${pixelConnected ? "success" : "caution"}`}>
-                  {pixelConnected ? "Pixel connected" : "Pixel not connected"}
+                  {pixelConnected ? copy.reorders.pixelOn : copy.reorders.pixelOff}
                 </span>
                 <button
                   type="button"
@@ -217,71 +313,78 @@ export default function RefillRadar() {
                   onClick={() => pixelFetcher.submit({ intent: "connect-pixel" }, { method: "post" })}
                   disabled={pixelFetcher.state !== "idle"}
                 >
-                  {pixelConnected ? "Reconnect pixel" : "Connect pixel"}
+                  {pixelConnected ? copy.reorders.reconnect : copy.reorders.connect}
                 </button>
               </p>
-              <p className="muted">
-                Reorders come from order webhooks and include every customer. Reminder figures come
-                from the pixel, which loads only for visitors who allow analytics and isn&apos;t
-                blocked by their browser, so read them as a minimum. The pixel sends no customer
-                details: views and checkouts are linked by the browser, not by the customer.
-              </p>
+              <p className="muted">{copy.reorders.note}</p>
             </div>
           </section>
           <section className="et-section" aria-labelledby="refill-reminders">
             <h2 id="refill-reminders" className="et-section__heading">
-              Reminders
+              {copy.reminders.heading}
             </h2>
             <div className="et-panel et-copy">
               <p className="et-inline" role="group">
                 <span className={`et-badge et-badge--${reminders.KLAVIYO.connected ? "success" : "caution"}`}>
-                  {reminders.KLAVIYO.connected ? "Klaviyo connected" : "Klaviyo not connected"}
+                  {reminders.KLAVIYO.connected ? copy.reminders.klaviyoOn : copy.reminders.klaviyoOff}
                 </span>
-                <span className="et-badge et-badge--success">Flow trigger on</span>
+                <span className="et-badge et-badge--success">{copy.reminders.flowOn}</span>
+                <button
+                  type="button"
+                  className="et-button"
+                  onClick={() => {
+                    setPreviewOpen(true);
+                    previewFetcher.submit({ intent: "preview-reminders" }, { method: "post" });
+                  }}
+                  disabled={previewFetcher.state !== "idle"}
+                >
+                  {copy.preview.button}
+                </button>
                 <button
                   type="button"
                   className="et-button"
                   onClick={() => reminderFetcher.submit({ intent: "send-reminders" }, { method: "post" })}
                   disabled={reminderFetcher.state !== "idle"}
                 >
-                  Send due reminders
+                  {copy.reminders.sendDue}
                 </button>
               </p>
               {runs && (
-                <p>
-                  {runs.KLAVIYO
-                    ? `Klaviyo: sent ${runs.KLAVIYO.sent} · already sent ${runs.KLAVIYO.skipped} · failed ${runs.KLAVIYO.failed}. `
-                    : ""}
-                  Flow: sent {runs.FLOW?.sent ?? 0} · already sent {runs.FLOW?.skipped ?? 0} · failed{" "}
-                  {runs.FLOW?.failed ?? 0}.
-                </p>
+                <div role="status">
+                  {runLines(copy, runs).map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                </div>
               )}
-              <p>Klaviyo: {channelSummary(reminders.KLAVIYO)}</p>
-              <p>Flow: {channelSummary(reminders.FLOW)}</p>
-              <p>
-                Customers who turned reminders off in checkout: {optedOut}. They get no Klaviyo event or Flow
-                trigger.
-              </p>
+              {previewOpen && preview && (
+                <PreviewPanel copy={copy} rows={preview} onClose={() => setPreviewOpen(false)} />
+              )}
+              <p>{channelSummary(copy, "KLAVIYO", reminders.KLAVIYO)}</p>
+              <p>{channelSummary(copy, "FLOW", reminders.FLOW)}</p>
+              <p>{copy.reminders.optedOutCount(optedOut)}</p>
+              <p>{copy.reminders.whenTitle}</p>
+              <ul>
+                {copy.reminders.when.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              <p>{copy.reminders.oncePerRunOut}</p>
+              <p>{copy.reminders.noSchedule}</p>
+              <p>{copy.reminders.optedOutRule}</p>
+              <p>{copy.reminders.perRowRule}</p>
+              <p>{copy.reminders.klaviyoFlowNote}</p>
               <p className="muted">
-                {`Every forecast due within ${DUE_SOON_DAYS} days is delivered once per run-out date on each channel, after each order and on demand. Flow: the "Refill due" trigger starts the store's own workflows. Klaviyo: one "Refill Due" event, which a Klaviyo flow turns into an email.`}
-                {reminders.KLAVIYO.connected
-                  ? ""
-                  : " Set KLAVIYO_PRIVATE_KEY (scope events:write) in the app's environment to send Klaviyo events."}
+                {copy.reminders.channelsNote}
+                {reminders.KLAVIYO.connected ? "" : copy.reminders.setKey}
               </p>
             </div>
           </section>
           <section className="et-section" aria-labelledby="refill-how">
             <h2 id="refill-how" className="et-section__heading">
-              How forecasts work
+              {copy.how.heading}
             </h2>
             <div className="et-panel et-copy">
-              <p>
-                With two or more orders, the forecast follows the customer&apos;s own reorder
-                cadence (the median days between orders). After a first order it is an
-                estimate from the bag&apos;s calories and a reference intake of{" "}
-                {REFERENCE_DAILY_KCAL.dog} kcal a day for a dog and {REFERENCE_DAILY_KCAL.cat}{" "}
-                for a cat. Last rebuild: {load?.completedAt ?? "—"}.
-              </p>
+              <p>{copy.how.body(REFERENCE_DAILY_KCAL.dog, REFERENCE_DAILY_KCAL.cat, load?.completedAt ?? "—")}</p>
             </div>
           </section>
         </>
@@ -290,35 +393,50 @@ export default function RefillRadar() {
   );
 }
 
-function ForecastTable({ rows }: { rows: RefillRow[] }) {
+function ForecastTable({ rows, copy, withActions = false }: { rows: RefillRow[]; copy: RefillCopy; withActions?: boolean }) {
   return (
     <table className="et-table">
       <thead>
         <tr>
-          <th scope="col">Customer</th>
-          <th scope="col">Pet</th>
-          <th scope="col">Runs out</th>
-          <th scope="col">Basis</th>
+          <th scope="col">{copy.table.customer}</th>
+          <th scope="col">{copy.table.pet}</th>
+          <th scope="col">{copy.table.lastOrder}</th>
+          <th scope="col">{copy.table.runsOut}</th>
+          <th scope="col">{copy.table.basis}</th>
+          <th scope="col">{copy.table.reminder}</th>
+          {withActions && <th scope="col">{copy.table.actions}</th>}
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
           <tr key={`${row.customerId}-${row.species}`}>
             <td>
-              <a href={`shopify://admin/customers/${row.adminId}`} target="_top">
-                Customer {row.adminId}
-              </a>
+              <span className="et-inline">
+                <a href={`shopify://admin/customers/${row.adminId}`} target="_top">
+                  {copy.table.customerLink(row.adminId)}
+                </a>
+                {row.optedOut && <span className="et-badge et-badge--neutral">{copy.table.optedOutBadge}</span>}
+              </span>
             </td>
-            <td>{row.species}</td>
+            <td>{petLabel(copy, row.species)}</td>
+            <td>{formatDay(copy, row.lastOrderOn)}</td>
             <td>
               <span className="et-inline nowrap">
-                <span>{row.runOutOn}</span>
-                <span className={`et-badge et-badge--${row.tone}`}>{row.due}</span>
+                <span>{formatDay(copy, row.runOutOn)}</span>
+                <span className={`et-badge et-badge--${row.tone}`}>{copy.dueLabel(row.daysLeft)}</span>
               </span>
             </td>
             <td>
-              <span className="issues">{row.basis}</span>
+              <span className="issues">{basisLabel(copy, row.basis)}</span>
             </td>
+            <td>
+              {row.reminder.map((line) => (
+                <div key={line.channel}>
+                  <span className={`et-badge et-badge--${lineTone(line)}`}>{reminderLineText(copy, line)}</span>
+                </div>
+              ))}
+            </td>
+            {withActions && <td>{row.dueSoon && !row.optedOut && <ReminderControl row={row} copy={copy} />}</td>}
           </tr>
         ))}
       </tbody>
@@ -326,12 +444,149 @@ function ForecastTable({ rows }: { rows: RefillRow[] }) {
   );
 }
 
+/** Send or resend one customer's reminder; a resend asks to confirm first, inline. */
+function ReminderControl({ row, copy }: { row: RefillRow; copy: RefillCopy }) {
+  const fetcher = useFetcher<typeof action>();
+  const [confirming, setConfirming] = useState(false);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const resendRef = useRef<HTMLButtonElement>(null);
+  const focusResend = useRef(false);
+  const busy = fetcher.state !== "idle";
+  const resend = hasSent(row);
+  const pet = petLabel(copy, row.species);
+
+  useEffect(() => {
+    if (confirming) confirmRef.current?.focus();
+    else if (focusResend.current) {
+      focusResend.current = false;
+      resendRef.current?.focus();
+    }
+  }, [confirming]);
+
+  const submit = (force: boolean) =>
+    fetcher.submit({ intent: "send-reminder", customerId: row.customerId, species: row.species, force: String(force) }, { method: "post" });
+  const data = fetcher.data;
+  const result = data && "runs" in data ? data.runs : null;
+
+  return (
+    <div>
+      {resend && confirming ? (
+        <span className="et-inline">
+          <button
+            ref={confirmRef}
+            type="button"
+            className="et-button et-button--compact et-button--primary"
+            aria-label={copy.row.confirmLabel(row.adminId, pet)}
+            disabled={busy}
+            onClick={() => {
+              focusResend.current = true;
+              setConfirming(false);
+              submit(true);
+            }}
+          >
+            {copy.row.confirmResend}
+          </button>
+          <button
+            type="button"
+            className="et-button et-button--compact"
+            aria-label={copy.row.cancelLabel(row.adminId, pet)}
+            disabled={busy}
+            onClick={() => {
+              focusResend.current = true;
+              setConfirming(false);
+            }}
+          >
+            {copy.row.cancel}
+          </button>
+        </span>
+      ) : (
+        <button
+          ref={resendRef}
+          type="button"
+          className="et-button et-button--compact"
+          aria-label={resend ? copy.row.resendLabel(row.adminId, pet) : copy.row.sendLabel(row.adminId, pet)}
+          disabled={busy}
+          onClick={() => (resend ? setConfirming(true) : submit(false))}
+        >
+          {resend ? copy.row.resend : copy.row.send}
+        </button>
+      )}
+      {data?.error && <p role="alert">{data.error}</p>}
+      {result && <p role="status">{runLines(copy, result).join(" ")}</p>}
+    </div>
+  );
+}
+
+function PreviewPanel({ copy, rows, onClose }: { copy: RefillCopy; rows: PreviewRow[]; onClose: () => void }) {
+  const toSend = rows.filter((row) => row.outcome === "send").length;
+  return (
+    <div role="status" className="et-table__scroll">
+      <p>
+        <strong>{copy.preview.heading}</strong> {rows.length === 0 ? copy.preview.empty : copy.preview.summary(toSend, rows.length - toSend)}
+      </p>
+      {rows.length > 0 && (
+        <table className="et-table" aria-label={copy.preview.heading}>
+          <thead>
+            <tr>
+              <th scope="col">{copy.preview.columns.customer}</th>
+              <th scope="col">{copy.preview.columns.pet}</th>
+              <th scope="col">{copy.preview.columns.channel}</th>
+              <th scope="col">{copy.preview.columns.willSend}</th>
+              <th scope="col">{copy.preview.columns.daysLeft}</th>
+              <th scope="col">{copy.preview.columns.outcome}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={`${row.customerId}-${row.species}-${row.channel}`}>
+                <td>
+                  <a href={`shopify://admin/customers/${legacyId(row.customerId)}`} target="_top">
+                    {copy.table.customerLink(legacyId(row.customerId))}
+                  </a>
+                </td>
+                <td>{petLabel(copy, row.species)}</td>
+                <td>{copy.channels[row.channel]}</td>
+                <td>{copy.preview.willSend[row.channel]}</td>
+                <td>{copy.preview.daysLeft(row.daysLeft)}</td>
+                <td>{outcomeText(copy, row.outcome)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p>
+        <button type="button" className="et-button et-button--compact" onClick={onClose}>
+          {copy.preview.close}
+        </button>
+      </p>
+    </div>
+  );
+}
+
 export const headers: HeadersFunction = (headersArgs) => {
   return boundary.headers(headersArgs);
 };
 
-function channelSummary({ lastSentAt, sent, failed }: ChannelStatus): string {
-  return lastSentAt
-    ? `sent ${sent} · failed ${failed} · last run ${lastSentAt.slice(0, 16).replace("T", " ")} UTC.`
-    : "nothing sent yet.";
+function petLabel(copy: RefillCopy, species: string): string {
+  return species === "dog" || species === "cat" ? copy.species[species] : species;
+}
+
+function basisLabel(copy: RefillCopy, basis: string): string {
+  return basis === "estimate" || basis === "cadence" ? copy.basis[basis] : basis;
+}
+
+function formatDay(copy: RefillCopy, day: string): string {
+  return formatDate(copy.locale, day);
+}
+
+function runLines(copy: RefillCopy, runs: Record<"KLAVIYO" | "FLOW", ReminderRun | null>): string[] {
+  return (["KLAVIYO", "FLOW"] as const).flatMap((channel) => {
+    const run = runs[channel];
+    return run ? [copy.reminders.runLine(copy.channels[channel], run)] : [];
+  });
+}
+
+function channelSummary(copy: RefillCopy, channel: "KLAVIYO" | "FLOW", { lastSentAt, sent, failed }: ChannelStatus): string {
+  const lastRun = lastSentAt ? lastSentAt.slice(0, 16).replace("T", " ") : null;
+  return copy.reminders.channelSummary(copy.channels[channel], sent, failed, lastRun);
 }
