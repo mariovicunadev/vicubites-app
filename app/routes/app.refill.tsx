@@ -4,7 +4,7 @@ import type {
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { Form, useFetcher, useLoaderData, useRevalidator } from "react-router";
+import { Form, useFetcher, useLoaderData, useRevalidator, useSearchParams } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
 import { AdminApiError } from "../lib/admin/errors";
@@ -55,6 +55,9 @@ import {
 import { authenticate } from "../shopify.server";
 
 const POLL_INTERVAL_MS = 3000;
+
+/** Embedded-app and language parameters the filter form must carry, or the GET drops them. */
+const KEPT_PARAMS = ["locale", "host", "shop", "embedded"];
 
 /** The `locale` query parameter, then `Accept-Language`, then English. */
 function requestLocale(request: Request): RefillLocale {
@@ -165,6 +168,7 @@ export default function RefillRadar() {
   }, []);
   const copy = refillCopy(locale);
 
+  const [searchParams] = useSearchParams();
   const fetcher = useFetcher<typeof action>();
   const rewriteFetcher = useFetcher<typeof action>();
   const rewritten = rewriteFetcher.data && "rewritten" in rewriteFetcher.data ? rewriteFetcher.data.rewritten : null;
@@ -256,6 +260,9 @@ export default function RefillRadar() {
         <>
           <section className="et-section">
             <Form method="get" className="et-inline">
+              {KEPT_PARAMS.filter((name) => searchParams.has(name)).map((name) => (
+                <input key={name} type="hidden" name={name} value={searchParams.get(name) ?? ""} />
+              ))}
               <div className="et-field">
                 <label htmlFor="refill-opted-out">{copy.filter.label}</label>
                 <select id="refill-opted-out" name="optedOut" className="et-input" defaultValue={optedOutFilter} key={optedOutFilter}>
@@ -452,18 +459,30 @@ function ReminderControl({ row, copy }: { row: RefillRow; copy: RefillCopy }) {
   const [confirming, setConfirming] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const resendRef = useRef<HTMLButtonElement>(null);
-  const focusResend = useRef(false);
+  /** Where focus goes back to Resend: at once after Cancel, once the request ends after Confirm. */
+  const refocus = useRef<"cancel" | "confirm" | null>(null);
+  const requestStarted = useRef(false);
   const busy = fetcher.state !== "idle";
   const resend = hasSent(row);
   const pet = petLabel(copy, row.species);
 
   useEffect(() => {
-    if (confirming) confirmRef.current?.focus();
-    else if (focusResend.current) {
-      focusResend.current = false;
-      resendRef.current?.focus();
+    if (confirming) {
+      confirmRef.current?.focus();
+      return;
     }
-  }, [confirming]);
+    if (refocus.current === "cancel") {
+      refocus.current = null;
+      resendRef.current?.focus();
+    } else if (refocus.current === "confirm") {
+      if (busy) requestStarted.current = true;
+      else if (requestStarted.current) {
+        refocus.current = null;
+        requestStarted.current = false;
+        resendRef.current?.focus();
+      }
+    }
+  }, [confirming, busy]);
 
   const submit = (force: boolean) =>
     fetcher.submit({ intent: "send-reminder", customerId: row.customerId, species: row.species, force: String(force) }, { method: "post" });
@@ -481,7 +500,7 @@ function ReminderControl({ row, copy }: { row: RefillRow; copy: RefillCopy }) {
             aria-label={copy.row.confirmLabel(row.adminId, pet)}
             disabled={busy}
             onClick={() => {
-              focusResend.current = true;
+              refocus.current = "confirm";
               setConfirming(false);
               submit(true);
             }}
@@ -494,7 +513,7 @@ function ReminderControl({ row, copy }: { row: RefillRow; copy: RefillCopy }) {
             aria-label={copy.row.cancelLabel(row.adminId, pet)}
             disabled={busy}
             onClick={() => {
-              focusResend.current = true;
+              refocus.current = "cancel";
               setConfirming(false);
             }}
           >
@@ -522,8 +541,8 @@ function ReminderControl({ row, copy }: { row: RefillRow; copy: RefillCopy }) {
 function PreviewPanel({ copy, rows, onClose }: { copy: RefillCopy; rows: PreviewRow[]; onClose: () => void }) {
   const toSend = rows.filter((row) => row.outcome === "send").length;
   return (
-    <div role="status" className="et-table__scroll">
-      <p>
+    <div className="et-table__scroll">
+      <p role="status">
         <strong>{copy.preview.heading}</strong> {rows.length === 0 ? copy.preview.empty : copy.preview.summary(toSend, rows.length - toSend)}
       </p>
       {rows.length > 0 && (

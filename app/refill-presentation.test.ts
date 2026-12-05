@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ loader: {} as Record<string, unknown>, fetcher: {} as Record<string, unknown> }));
+const state = vi.hoisted(() => ({ loader: {} as Record<string, unknown>, fetcher: {} as Record<string, unknown>, search: "" }));
 vi.mock("./shopify.server", () => ({ authenticate: { admin: vi.fn() } }));
 vi.mock("./db.server", () => ({ default: {} }));
 vi.mock("./lib/bulk/jobs.server", () => ({ refreshStaleJobs: vi.fn() }));
@@ -30,6 +30,7 @@ vi.mock("react-router", async (importOriginal) => ({
   useLoaderData: () => state.loader,
   useFetcher: () => ({ state: "idle", submit: vi.fn(), ...state.fetcher }),
   useRevalidator: () => ({ state: "idle", revalidate: vi.fn() }),
+  useSearchParams: () => [new URLSearchParams(state.search)],
   Form: ({ children, ...props }: Record<string, unknown>) => createElement("form", props, children as never),
 }));
 
@@ -68,6 +69,7 @@ function load(locale: "en" | "es", over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   state.fetcher = {};
+  state.search = "";
 });
 
 describe("Refill Radar presentation", () => {
@@ -109,5 +111,13 @@ describe("Refill Radar presentation", () => {
     expect(html).toContain("Resend reminder to customer 1 for Dog");
     expect(html).toContain("Flow: Sent (Nov 4, 2026)");
     expect(html).not.toContain("Confirm resend");
+  });
+
+  it("keeps the language and embedded parameters in the filter form", () => {
+    load("en");
+    state.search = "locale=es&host=abc&shop=x.myshopify.com&embedded=1&other=1";
+    const html = renderToStaticMarkup(createElement(RefillRadar));
+    for (const name of ["locale", "host", "shop", "embedded"]) expect(html).toContain(`type="hidden" name="${name}"`);
+    expect(html).not.toContain('name="other"');
   });
 });
