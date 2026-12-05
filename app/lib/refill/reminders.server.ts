@@ -7,6 +7,7 @@ import { createKlaviyoEvent } from "../klaviyo/client.server";
 import { refillDueEvent } from "../klaviyo/event";
 import { daysLeft, isDueSoon, type ForecastBasis, type Species } from "./forecast";
 import { optedOutCustomers } from "./preference.server";
+import type { SendErrorCode } from "./copy";
 import { REMINDER_CHANNELS, reminderKey, type ReminderChannel } from "./reminder-channels";
 import { countRun, planReminders, type PlannedReminder, type ReminderRuns } from "./reminder-plan";
 
@@ -232,7 +233,10 @@ export async function sendDueReminders(
 
 const CUSTOMER_GID = /^gid:\/\/shopify\/Customer\/\d+$/;
 
-export type SendOneResult = { error: string } | { error: null; runs: ReminderRuns };
+/** A validation failure is a code the page translates; `error` repeats it for callers that only read `error`. */
+export type SendOneResult = { error: SendErrorCode; errorCode: SendErrorCode } | { error: null; runs: ReminderRuns };
+
+const fail = (code: SendErrorCode): SendOneResult => ({ error: code, errorCode: code });
 
 /**
  * Sends (or, with `force`, resends) one customer's reminder for one species.
@@ -244,11 +248,11 @@ export async function sendOneReminder(
   input: { customerId: unknown; species: unknown; force?: boolean; now?: Date },
 ): Promise<SendOneResult> {
   const { customerId, species, force = false, now = new Date() } = input;
-  if (typeof customerId !== "string" || !CUSTOMER_GID.test(customerId)) return { error: "The customer ID is not valid." };
-  if (species !== "dog" && species !== "cat") return { error: "The species must be dog or cat." };
+  if (typeof customerId !== "string" || !CUSTOMER_GID.test(customerId)) return fail("invalid_customer");
+  if (species !== "dog" && species !== "cat") return fail("invalid_species");
   const forecast = await prisma.refillForecast.findFirst({ where: { shop, customerId, species } });
   if (!forecast || !isDueSoon(forecast, now.toISOString().slice(0, 10))) {
-    return { error: "No forecast due soon exists for this customer and species." };
+    return fail("not_due");
   }
   return { error: null, runs: await sendDueReminders(graphql, shop, { customerId, species, now, force }) };
 }

@@ -32,6 +32,9 @@ export function formatNumber(locale: RefillLocale, value: number): string {
   return new Intl.NumberFormat(INTL_TAGS[locale], { useGrouping: "always" } as unknown as Intl.NumberFormatOptions).format(value);
 }
 
+/** The app's own validation failures when sending one reminder; the page maps them to text. */
+export type SendErrorCode = "invalid_customer" | "invalid_species" | "not_due";
+
 export type ChannelKey = "KLAVIYO" | "FLOW";
 export type OutcomeKey = "send" | "already_sent" | "opted_out" | "no_email" | "channel_off" | "not_due";
 
@@ -85,6 +88,8 @@ export interface RefillCopy {
     apply: string;
     hidden: (count: number) => string;
   };
+  /** Messages for `SendErrorCode`; other errors (Shopify, Klaviyo, Flow) show as raw text. */
+  errors: Record<SendErrorCode, string>;
   species: Record<"dog" | "cat", string>;
   basis: Record<"estimate" | "cadence", string>;
   dueLabel: (days: number) => string;
@@ -195,6 +200,11 @@ const en: RefillCopy = {
     only: "Only these",
     apply: "Apply",
     hidden: (count) => `${count} ${count === 1 ? "row is" : "rows are"} hidden because the customer turned reminders off.`,
+  },
+  errors: {
+    invalid_customer: "The customer ID is not valid.",
+    invalid_species: "The species must be dog or cat.",
+    not_due: "No forecast due soon exists for this customer and species.",
   },
   species: { dog: "Dog", cat: "Cat" },
   basis: { estimate: "Estimate (first order)", cadence: "Reorder cadence" },
@@ -343,6 +353,11 @@ const es: RefillCopy = {
     apply: "Aplicar",
     hidden: (count) =>
       `${count} ${count === 1 ? "fila oculta" : "filas ocultas"} porque el cliente desactivó los recordatorios.`,
+  },
+  errors: {
+    invalid_customer: "El ID del cliente no es válido.",
+    invalid_species: "La especie debe ser perro o gato.",
+    not_due: "No hay ninguna previsión que venza pronto para este cliente y especie.",
   },
   species: { dog: "Perro", cat: "Gato" },
   basis: { estimate: "Estimación (primer pedido)", cadence: "Cadencia de recompra" },

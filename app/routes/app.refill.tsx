@@ -20,6 +20,7 @@ import {
   resolveRefillLocale,
   type RefillCopy,
   type RefillLocale,
+  type SendErrorCode,
 } from "../lib/refill/copy";
 import { FUNNEL_DAYS } from "../lib/refill/events";
 import { loadReminderMetrics } from "../lib/refill/events.server";
@@ -47,6 +48,7 @@ import {
   parseOptedOutFilter,
   reminderLineText,
   reminderStatus,
+  safeError,
   toRefillRow,
   type RefillRow,
 } from "../lib/refill/view";
@@ -229,7 +231,7 @@ export default function RefillRadar() {
       {error && (
         <div className="et-banner" role="alert">
           <strong>{copy.banners.errorTitle}</strong>
-          {error}
+          {safeError(error)}
         </div>
       )}
       {load?.failed && (
@@ -511,7 +513,7 @@ function ReminderControl({ row, copy }: { row: RefillRow; copy: RefillCopy }) {
           {resend ? copy.row.resend : copy.row.send}
         </button>
       )}
-      {data?.error && <p role="alert">{data.error}</p>}
+      {data?.error && <p role="alert">{errorText(copy, data)}</p>}
       {result && <p role="status">{runLines(copy, result).join(" ")}</p>}
     </div>
   );
@@ -566,6 +568,11 @@ function PreviewPanel({ copy, rows, onClose }: { copy: RefillCopy; rows: Preview
 export const headers: HeadersFunction = (headersArgs) => {
   return boundary.headers(headersArgs);
 };
+
+/** App validation codes read in the staff language; anything else is third-party text, shown scrubbed. */
+function errorText(copy: RefillCopy, data: { error?: string | null; errorCode?: SendErrorCode }): string {
+  return data.errorCode ? copy.errors[data.errorCode] : safeError(data.error);
+}
 
 function petLabel(copy: RefillCopy, species: string): string {
   return species === "dog" || species === "cat" ? copy.species[species] : species;

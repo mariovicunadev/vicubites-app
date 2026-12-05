@@ -74,6 +74,13 @@ describe("copy", () => {
     expect(spanish.size).toBe(strings(en).length);
   });
 
+  it("translates every app validation code", () => {
+    for (const code of ["invalid_customer", "invalid_species", "not_due"] as const) {
+      expect(es.errors[code]).toBeTruthy();
+      expect(es.errors[code]).not.toBe(en.errors[code]);
+    }
+  });
+
   it("labels days relative to today in both languages", () => {
     expect([en.dueLabel(9), en.dueLabel(1), en.dueLabel(0), en.dueLabel(-4)]).toEqual(["in 9 days", "in 1 day", "today", "4 days ago"]);
     expect([es.dueLabel(9), es.dueLabel(1), es.dueLabel(0), es.dueLabel(-4)]).toEqual(["en 9 días", "en 1 día", "hoy", "hace 4 días"]);

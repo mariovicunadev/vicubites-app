@@ -163,18 +163,18 @@ describe("sendOneReminder", () => {
 
   it("rejects an invalid customer ID, species or a forecast that is not due, sending nothing", async () => {
     const bad = [
-      { customerId: "1", species: "dog" },
-      { customerId: "gid://shopify/Customer/1; x", species: "dog" },
-      { customerId: forecast.customerId, species: "bird" },
+      { customerId: "1", species: "dog", code: "invalid_customer" },
+      { customerId: "gid://shopify/Customer/1; x", species: "dog", code: "invalid_customer" },
+      { customerId: forecast.customerId, species: "bird", code: "invalid_species" },
     ];
-    for (const input of bad) {
-      expect(await sendOneReminder(graphql, forecast.shop, { ...input, now })).toMatchObject({ error: expect.any(String) });
+    for (const { code, ...input } of bad) {
+      expect(await sendOneReminder(graphql, forecast.shop, { ...input, now })).toEqual({ error: code, errorCode: code });
     }
     const valid = { customerId: forecast.customerId, species: "dog", now };
     db.refillForecast.findFirst.mockResolvedValue(null);
-    expect(await sendOneReminder(graphql, forecast.shop, valid)).toMatchObject({ error: expect.any(String) });
+    expect(await sendOneReminder(graphql, forecast.shop, valid)).toEqual({ error: "not_due", errorCode: "not_due" });
     db.refillForecast.findFirst.mockResolvedValue({ ...forecast, runOutOn: "2027-03-01" });
-    expect(await sendOneReminder(graphql, forecast.shop, valid)).toMatchObject({ error: expect.any(String) });
+    expect(await sendOneReminder(graphql, forecast.shop, valid)).toEqual({ error: "not_due", errorCode: "not_due" });
     expect(fireRefillDue).not.toHaveBeenCalled();
     expect(createKlaviyoEvent).not.toHaveBeenCalled();
   });
