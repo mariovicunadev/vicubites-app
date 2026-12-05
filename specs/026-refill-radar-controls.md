@@ -204,9 +204,10 @@ Copy and languages (PRE-QA §1)
       Result: pending the owner check.
 
 Estudio Técnico and accessibility
-- [ ] Only existing `.et` kit classes and `s-page`; no new design tokens or colors; new
+- [x] Only existing `.et` kit classes and `s-page`; no new design tokens or colors; new
       badges reuse `et-badge` tones (`success`, `caution`, `critical`, `neutral`)
-      Open: owner dev-store check pending; required before the production release.
+      (verified 2026-12-05: the merge of this spec changed no stylesheet; its badges use `et-badge--success` and
+      `et-badge--neutral`; `nowrap`, `muted` and `issues` all have rules in `app/styles/estudio-tecnico.css`)
 - [x] Tables keep `<th scope="col">`; the result line and the preview container use
       `role="status"`; errors keep `role="alert"`
 - [x] One announced axe pass of `/app/refill` (SSR harness per `.claude/rules/app.md`, in

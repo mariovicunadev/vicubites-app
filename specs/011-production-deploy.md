@@ -75,9 +75,10 @@ pixel run on Shopify; the storefront block does not call the backend.
       customer's refill forecast is updated in Neon (two storefront test orders; an unsigned request
       gets `400`)
 - [x] Given a B2B company is updated, then the `companies` webhook syncs it to HubSpot
-- [ ] Given the Refill Radar page is opened, then the web pixel settings point to the production
-      endpoint and a storefront event is stored. **Open:** the settings point to production, but no
-      event reaches the endpoint (see Risks)
+- [x] Given the Refill Radar page is opened, then the web pixel settings point to the production
+      endpoint and a storefront event is stored. (Resolved, see Risks: a network filter on the test
+      machine had blocked the pixel sandbox; with the store allowlisted the pixel posted and the
+      production endpoint answered `204`.)
 - [x] The initial refill load and the B2B sync rebuild the app's tables in the empty production
       database
 - [x] A due-soon customer reaches Klaviyo (event) and Flow (`Refill due` trigger); the workflow ran
