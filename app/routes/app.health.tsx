@@ -4,7 +4,7 @@ import type {
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { useFetcher, useLoaderData, useRevalidator } from "react-router";
+import { Link, useFetcher, useLoaderData, useRevalidator } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
 import { AdminApiError } from "../lib/admin/errors";
@@ -74,9 +74,10 @@ export default function DataHealth() {
   return (
     <s-page heading="Data health">
       <div className="et-actions">
-        <a className="et-button" href="/app/health/fix">
+        {/* Client-side navigation: a plain anchor reloads the iframe without the session token. */}
+        <Link className="et-button" to="/app/health/fix">
           Fix in bulk
-        </a>
+        </Link>
         <button
           type="button"
           className="et-button et-button--primary"
