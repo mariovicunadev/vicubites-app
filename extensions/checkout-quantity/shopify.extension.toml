@@ -3,11 +3,12 @@ api_version = "2026-10"
 [[extensions]]
 name = "Checkout quantity"
 handle = "checkout-quantity"
+uid = "254cf682-dc78-7de9-b556-74d1594d25c1f0a32be4"
 type = "ui_extension"
 
 # Under every cart line in the order summary.
 [[extensions.targeting]]
-module = "./src/Quantity.tsx"
+module = "./src/Checkout.tsx"
 target = "purchase.checkout.cart-line-item.render-after"
 
 [extensions.capabilities]

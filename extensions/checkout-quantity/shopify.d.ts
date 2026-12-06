@@ -1,7 +1,13 @@
 import '@shopify/ui-extensions';
 
 //@ts-ignore
-declare module './src/Quantity.tsx' {
+declare module './src/Checkout.tsx' {
+  const shopify: import('@shopify/ui-extensions/purchase.checkout.cart-line-item.render-after').Api;
+  const globalThis: { shopify: typeof shopify };
+}
+
+//@ts-ignore
+declare module './src/quantity.ts' {
   const shopify: import('@shopify/ui-extensions/purchase.checkout.cart-line-item.render-after').Api;
   const globalThis: { shopify: typeof shopify };
 }
