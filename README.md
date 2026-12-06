@@ -415,6 +415,15 @@ console error. Before debugging, compare the worker's response headers with a no
 URL (a filtered reply has almost none) or allowlist the store. Reorders are counted by the
 `orders/create` webhook either way.
 
+**Network access.** Shopify requires apps that run on the online store (here, the theme app
+extension and the web pixel) to declare every origin their storefront code contacts.
+`shopify.app.toml` declares one source, the app's own origin, because the pixel posts its events
+there; no navigation hosts are declared, since no storefront link leaves the shop. The admin
+block and the customer account page call Shopify or relative URLs, which need no entry. Rule: a
+new external origin is declared in the same change that adds it, and `app/lib/network-access.test.ts`
+fails on an undeclared origin in extension code or on an entry that breaks the documented format.
+The declaration ships with the next `shopify app deploy`.
+
 ## Getting started
 
 Requirements: Node.js 22.12+, [Shopify CLI](https://shopify.dev/docs/apps/tools/cli), a Shopify
