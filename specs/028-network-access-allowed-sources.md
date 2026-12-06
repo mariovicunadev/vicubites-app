@@ -2,7 +2,7 @@
 
 | Field     | Value |
 |-----------|-------|
-| Status    | In progress |
+| Status    | In review |
 | Branch    | `feature/028-network-access-allowed-sources` |
 
 
@@ -67,20 +67,22 @@ next `shopify app deploy` releases a version without the declaration.
 
 ## Acceptance criteria
 
-- [ ] `shopify.app.toml` has `[network_access]` with `allowed_sources = ["https://vicubites-app.vercel.app"]` and no
+- [x] `shopify.app.toml` has `[network_access]` with `allowed_sources = ["https://vicubites-app.vercel.app"]` and no
       `allowed_navigation_hosts` key, as documented in the app configuration reference.
-- [ ] Given the extension sources (`src/**/*.{ts,tsx}`, theme extension `assets/*.js`, `blocks/` and `snippets/`),
+      `shopify app config validate --json` (CLI 4.9.4) returns `valid: true` with no issues.
+- [x] Given the extension sources (`src/**/*.{ts,tsx}`, theme extension `assets/*.js`, `blocks/` and `snippets/`),
       when the test extracts `fetch(` targets and absolute `http(s)://` and `wss://` literals (doc comments
       excluded), then every origin is declared, or is relative, `shopify://`, a Liquid route or the shop's own URL; a
-      new undeclared origin makes the test fail.
-- [ ] The test checks each declared source against the documented rules (lowercase, `https://` or `wss://`, no path,
+      new undeclared origin makes the test fail (checked by adding `fetch("https://tracker.example.com/x")` to a
+      theme extension asset: the test names the file and origin, then passes again once reverted).
+- [x] The test checks each declared source against the documented rules (lowercase, `https://` or `wss://`, no path,
       no trailing slash, no `:443`, not `localhost` or an IP, at most 30 entries).
-- [ ] The pixel endpoint origin equals a declared source (test builds `pixelSettings` with the `application_url` read
+- [x] The pixel endpoint origin equals a declared source (test builds `pixelSettings` with the `application_url` read
       from the toml and compares origins).
-- [ ] No access scopes are added or changed.
-- [ ] README documents the declaration and the rule "a new external origin is declared in the same PR".
-- [ ] `npm run typecheck`, `npm run lint` and `npm test` pass; `npx react-router build` passes.
-- [ ] No release is run (`shopify app deploy` and dashboard releases are maintainer steps).
+- [x] No access scopes are added or changed.
+- [x] README documents the declaration and the rule "a new external origin is declared in the same PR".
+- [x] `npm run typecheck`, `npm run lint` and `npm test` pass; `npx react-router build` passes (403 tests).
+- [x] No release is run (`shopify app deploy` and dashboard releases are maintainer steps).
 
 ## Technical approach
 

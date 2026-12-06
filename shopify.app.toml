@@ -76,3 +76,9 @@ redirect_urls = [ "https://vicubites-app.vercel.app/auth/callback" ]
 
 [build]
 automatically_update_urls_on_dev = true
+
+# Origins that storefront code (theme app extension, web pixel) contacts. Shopify enforces this list
+# on the online store; a new external origin is declared in the same change that adds it.
+# Docs: https://shopify.dev/docs/apps/build/security/storefront/declare-network-access
+[network_access]
+allowed_sources = [ "https://vicubites-app.vercel.app" ]
