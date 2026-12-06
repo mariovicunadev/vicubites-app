@@ -1,0 +1,23 @@
+api_version = "2026-10"
+
+[[extensions]]
+name = "Checkout quantity"
+handle = "checkout-quantity"
+type = "ui_extension"
+
+# Under every cart line in the order summary.
+[[extensions.targeting]]
+module = "./src/Quantity.tsx"
+target = "purchase.checkout.cart-line-item.render-after"
+
+[extensions.capabilities]
+api_access = false
+network_access = false
+
+# Keep it equal to the app's order limit, which still validates the cart.
+[extensions.settings]
+[[extensions.settings.fields]]
+key = "max_quantity"
+type = "number_integer"
+name = "Most units per line"
+description = "Business buyers have no maximum. 6 when empty."
