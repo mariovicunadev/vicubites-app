@@ -2,7 +2,7 @@
 
 | Field     | Value |
 |-----------|-------|
-| Status    | Approved |
+| Status    | Done |
 | Branch    | `feature/030-bulk-fix-link` |
 
 
@@ -32,7 +32,8 @@ the session token to the data request.
 
 ## Acceptance criteria
 
-- [ ] In the admin, Data health → "Fix in bulk" opens the bulk fix page (no blank screen, no "200").
+- [x] In the admin, Data health → "Fix in bulk" opens the bulk fix page (no blank screen, no "200"). Checked in the
+      admin after the production promote of `8da0570`.
 - [x] The button looks the same (`.et-button`, same class on the rendered `<a>`).
 - [x] No app route renders `<a href="/app...">` (`app/lib/route-links.test.ts`; fails on the old markup).
 - [x] Access scopes: none added.
