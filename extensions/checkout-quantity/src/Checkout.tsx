@@ -9,8 +9,10 @@ export default async () => {
 };
 
 /**
- * Quantity stepper under each line of the order summary. Hidden where checkout doesn't allow line
- * changes (accelerated checkouts, draft orders) and on bundle lines.
+ * Quantity control under each line of the order summary: a field to type in, with buttons to step by
+ * one. The buttons are ours because the field's built-in stepper didn't change the quantity in a live
+ * checkout. Hidden where checkout doesn't allow line changes (accelerated checkouts, draft orders)
+ * and on bundle lines.
  */
 function Extension() {
   const [failed, setFailed] = useState(false);
@@ -22,8 +24,7 @@ function Extension() {
   const isBusiness = Boolean(shopify.buyerIdentity?.purchasingCompany.value);
   const max = maxQuantity(shopify.settings.value.max_quantity, isBusiness);
 
-  async function onChange(event: Event) {
-    const quantity = parseQuantity((event.currentTarget as HTMLInputElement).value, max);
+  async function setQuantity(quantity: number | null) {
     if (quantity === null || quantity === line.quantity) return;
     setBusy(true);
     // Line IDs aren't stable, so read the current one right before the change.
@@ -36,18 +37,39 @@ function Extension() {
     setBusy(false);
   }
 
+  const step = (by: number) => setQuantity(parseQuantity(String(line.quantity + by), max));
+
   return (
     <s-stack gap="small-200">
-      <s-number-field
-        label={translate("label")}
-        controls="stepper"
-        min={1}
-        max={max}
-        step={1}
-        value={String(line.quantity)}
-        disabled={busy}
-        onChange={onChange}
-      />
+      <s-grid gridTemplateColumns="auto 1fr auto" gap="small-200" alignItems="center">
+        <s-button
+          variant="secondary"
+          accessibilityLabel={translate("decrease")}
+          disabled={busy || line.quantity <= 1}
+          onClick={() => step(-1)}
+        >
+          −
+        </s-button>
+        <s-number-field
+          label={translate("label")}
+          controls="none"
+          min={1}
+          max={max}
+          value={String(line.quantity)}
+          disabled={busy}
+          onChange={(event: Event) =>
+            setQuantity(parseQuantity((event.currentTarget as HTMLInputElement).value, max))
+          }
+        />
+        <s-button
+          variant="secondary"
+          accessibilityLabel={translate("increase")}
+          disabled={busy || (max !== undefined && line.quantity >= max)}
+          onClick={() => step(1)}
+        >
+          +
+        </s-button>
+      </s-grid>
       {failed && <s-text tone="critical">{translate("failed")}</s-text>}
     </s-stack>
   );

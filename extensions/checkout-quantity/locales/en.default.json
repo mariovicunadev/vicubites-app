@@ -1,1 +1,1 @@
-{ "label": "Quantity", "failed": "The quantity could not be changed. Try again." }
+{ "label": "Quantity", "decrease": "One less", "increase": "One more", "failed": "The quantity could not be changed. Try again." }
