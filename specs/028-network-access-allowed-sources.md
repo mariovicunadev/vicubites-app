@@ -28,7 +28,7 @@ The app configuration file declares it in a `[network_access]` section
   scheme, port, path or wildcard; no Shopify domains). Omitting the key means none.
 
 Shopify validates both lists on `shopify app deploy` and rejects the deploy if an entry breaks a rule; `shopify app dev`
-warns. There is no `app config validate` command for this. Dev stores do not enforce the declaration unless they were
+warns. `shopify app config validate` checks the file locally. Dev stores do not enforce the declaration unless they were
 created with the "Network access testing" feature preview, and even then only on the `myshopify.com` URL, not on a theme
 preview.
 
