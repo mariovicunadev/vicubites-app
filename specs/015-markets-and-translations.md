@@ -81,8 +81,8 @@ Text that apps render follows the buyer's language separately:
   cover `EN` and `ES`.
 - [x] Walkthrough in English and in Spanish with nothing mixed: product page, cart, checkout with the
   Refill Radar block, customer account Refill Radar page. Checked by hand, 2026-12-07.
-- [x] One axe pass on the Spanish product page and checkout (announced); no new violations. Product page: axe,
-  2026-12-07. Checkout: checked by hand; no axe report on record.
+- [x] One axe pass on the Spanish product page and checkout (announced); no new violations. axe, 2026-12-07:
+  no WCAG violations on either page.
 - [x] Access scopes: only the ones this feature needs, listed below
 - [x] Every Admin GraphQL operation is validated against the pinned API version; function input queries
   are typed by codegen

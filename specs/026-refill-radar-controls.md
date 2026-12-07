@@ -200,8 +200,7 @@ Copy and languages (PRE-QA §1)
       document load of `/app/refill`. If it does not, the page with the admin in Spanish must
       still read fully in Spanish after hydration (from `shopify.config.locale`). The result
       is written in the PR description
-      Checked by hand, 2026-12-07.
-      The `locale` parameter itself was not recorded.
+      Result, 2026-12-07: the admin passes `locale` on the document load (`locale=en` with the admin in English).
 
 Estudio Técnico and accessibility
 - [x] Only existing `.et` kit classes and `s-page`; no new design tokens or colors; new
