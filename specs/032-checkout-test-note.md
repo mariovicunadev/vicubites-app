@@ -2,7 +2,7 @@
 
 | Field     | Value |
 |-----------|-------|
-| Status    | In review |
+| Status    | Done |
 | Branch    | `feature/032-checkout-test-note` |
 
 ## Goal
@@ -21,6 +21,6 @@ A visitor of the demo store can finish a test order without looking for the test
 ## Acceptance criteria
 
 - [x] In checkout, the note shows above the payment methods, in English and Spanish.
-- [ ] An order placed with those details goes through.
+- [x] An order placed with those details goes through.
 - [x] Access scopes: none added.
 - [x] `npm run typecheck`, `npm run lint` and `npm test` pass.

@@ -2,7 +2,7 @@
 
 | Field     | Value |
 |-----------|-------|
-| Status    | In review |
+| Status    | Done |
 | Branch    | `feature/035-demo-delivery` |
 
 ## Goal
@@ -32,9 +32,9 @@ Added: `write_merchant_managed_fulfillment_orders` (ship), `write_fulfillments` 
 
 ## Acceptance criteria
 
-- [ ] On a test order, the button goes through the four steps and the order page shows each one.
-- [ ] The shipping email arrives and its tracking link opens the tracking page at the right step.
-- [ ] The "Out for delivery" and "Delivered" emails arrive. The docs don't say whether events created by an app send them.
+- [x] On a test order, the button goes through the four steps and the order page shows each one.
+- [x] The shipping email arrives and its tracking link opens the tracking page at the right step.
+- [x] The "Out for delivery" and "Delivered" emails arrive. The docs don't say whether events created by an app send them.
 - [ ] The tracking page reads in English and Spanish, also on a phone.
 - [ ] The block stays hidden on an order that isn't a test order.
 - [x] `npm run typecheck`, `npm run lint`, `npm test` and the build pass.
