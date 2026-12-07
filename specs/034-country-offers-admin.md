@@ -28,7 +28,8 @@ The merchant manages free shipping offers for several countries in the app. The 
 ## Acceptance criteria
 
 - [x] On the Checkout rules page, adding `ENVIOVE` for Venezuela takes over the existing code.
-- [x] In checkout, the block shows the offer of the order's country, in English and Spanish.
+- [x] In a Spanish checkout, the block shows the offer of the order's country.
+- [ ] It does in English.
 - [ ] Turning an offer off hides it in checkout and turns its code off.
 - [ ] The checkout editor shows the preview.
 - [x] Against the store's Admin API, the create input makes a code for that country only, and activate and deactivate change its status.
