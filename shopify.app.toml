@@ -8,7 +8,7 @@ name = "vicubites-app"
 [access_scopes]
 # Least privilege: each feature adds only the scopes it needs.
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "read_products,write_products,read_metaobject_definitions,read_metaobjects,read_publications,read_orders,write_orders,write_customers,write_pixels,read_customer_events,write_discounts,write_validations,write_cart_transforms,customer_read_customers"
+scopes = "read_products,write_products,read_metaobject_definitions,read_metaobjects,read_publications,read_orders,write_orders,write_customers,write_pixels,read_customer_events,write_discounts,write_validations,write_cart_transforms,write_merchant_managed_fulfillment_orders,write_fulfillments,write_app_proxy,customer_read_customers"
 
 [webhooks]
 api_version = "2026-10"
@@ -70,6 +70,12 @@ name = "Refill reminders"
 description = "Whether the buyer asked for refill reminders in checkout (Refill Radar)."
 access.admin = "merchant_read"
 capabilities.cart_to_order_copyable = true
+
+# Public tracking page: https://<store>/apps/track-order
+[app_proxy]
+url = "https://vicubites-app.vercel.app/proxy/track"
+prefix = "apps"
+subpath = "track-order"
 
 [auth]
 redirect_urls = [ "https://vicubites-app.vercel.app/auth/callback" ]

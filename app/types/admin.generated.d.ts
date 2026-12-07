@@ -177,6 +177,49 @@ export type CountryOffersSetMutationVariables = AdminTypes.Exact<{
 
 export type CountryOffersSetMutation = { metafieldsSet?: AdminTypes.Maybe<{ metafields?: AdminTypes.Maybe<Array<Pick<AdminTypes.Metafield, 'id'>>>, userErrors: Array<Pick<AdminTypes.MetafieldsSetUserError, 'field' | 'message' | 'code'>> }> };
 
+export type DeliveryOrderQueryVariables = AdminTypes.Exact<{
+  id: AdminTypes.Scalars['ID']['input'];
+}>;
+
+
+export type DeliveryOrderQuery = { order?: AdminTypes.Maybe<(
+    Pick<AdminTypes.Order, 'id' | 'name' | 'test' | 'cancelledAt'>
+    & { customer?: AdminTypes.Maybe<Pick<AdminTypes.Customer, 'id'>>, fulfillmentOrders: { nodes: Array<(
+        Pick<AdminTypes.FulfillmentOrder, 'id'>
+        & { supportedActions: Array<Pick<AdminTypes.FulfillmentOrderSupportedAction, 'action'>> }
+      )> }, fulfillments: Array<(
+      Pick<AdminTypes.Fulfillment, 'id' | 'status'>
+      & { events: { nodes: Array<Pick<AdminTypes.FulfillmentEvent, 'status'>> } }
+    )> }
+  )>, shop: Pick<AdminTypes.Shop, 'url'> };
+
+export type DeliveryByNameQueryVariables = AdminTypes.Exact<{
+  query: AdminTypes.Scalars['String']['input'];
+}>;
+
+
+export type DeliveryByNameQuery = { orders: { nodes: Array<(
+      Pick<AdminTypes.Order, 'name' | 'test' | 'cancelledAt'>
+      & { fulfillments: Array<(
+        Pick<AdminTypes.Fulfillment, 'status'>
+        & { events: { nodes: Array<Pick<AdminTypes.FulfillmentEvent, 'status'>> } }
+      )> }
+    )> } };
+
+export type DeliveryShipMutationVariables = AdminTypes.Exact<{
+  fulfillment: AdminTypes.FulfillmentInput;
+}>;
+
+
+export type DeliveryShipMutation = { fulfillmentCreate?: AdminTypes.Maybe<{ fulfillment?: AdminTypes.Maybe<Pick<AdminTypes.Fulfillment, 'id'>>, userErrors: Array<Pick<AdminTypes.UserError, 'field' | 'message'>> }> };
+
+export type DeliveryEventMutationVariables = AdminTypes.Exact<{
+  event: AdminTypes.FulfillmentEventInput;
+}>;
+
+
+export type DeliveryEventMutation = { fulfillmentEventCreate?: AdminTypes.Maybe<{ fulfillmentEvent?: AdminTypes.Maybe<Pick<AdminTypes.FulfillmentEvent, 'id'>>, userErrors: Array<Pick<AdminTypes.UserError, 'field' | 'message'>> }> };
+
 export type FixCurrentProductsQueryVariables = AdminTypes.Exact<{
   ids: Array<AdminTypes.Scalars['ID']['input']> | AdminTypes.Scalars['ID']['input'];
   keys?: AdminTypes.InputMaybe<Array<AdminTypes.Scalars['String']['input']> | AdminTypes.Scalars['String']['input']>;
@@ -342,6 +385,8 @@ interface GeneratedQueryTypes {
   "#graphql\n  query countryOffersOverview {\n    shop {\n      id\n      shipsToCountries\n      offers: metafield(namespace: \"$app\", key: \"country-offers\") {\n        jsonValue\n      }\n    }\n  }\n": {return: CountryOffersOverviewQuery, variables: CountryOffersOverviewQueryVariables},
   "#graphql\n  query countryOfferStatuses($ids: [ID!]!) {\n    nodes(ids: $ids) {\n      id\n      ... on DiscountCodeNode {\n        codeDiscount {\n          __typename\n          ... on DiscountCodeFreeShipping {\n            status\n          }\n        }\n      }\n    }\n  }\n": {return: CountryOfferStatusesQuery, variables: CountryOfferStatusesQueryVariables},
   "#graphql\n  query countryOfferByCode($code: String!) {\n    codeDiscountNodeByCode(code: $code) {\n      id\n      codeDiscount {\n        __typename\n        ... on DiscountCodeFreeShipping {\n          status\n          destinationSelection {\n            __typename\n            ... on DiscountCountries {\n              countries\n              includeRestOfWorld\n            }\n          }\n        }\n      }\n    }\n  }\n": {return: CountryOfferByCodeQuery, variables: CountryOfferByCodeQueryVariables},
+  "#graphql\n  query deliveryOrder($id: ID!) {\n    order(id: $id) {\n      id\n      name\n      test\n      cancelledAt\n      customer {\n        id\n      }\n      fulfillmentOrders(first: 20) {\n        nodes {\n          id\n          supportedActions {\n            action\n          }\n        }\n      }\n      fulfillments(first: 20) {\n        id\n        status\n        events(first: 20) {\n          nodes {\n            status\n          }\n        }\n      }\n    }\n    shop {\n      url\n    }\n  }\n": {return: DeliveryOrderQuery, variables: DeliveryOrderQueryVariables},
+  "#graphql\n  query deliveryByName($query: String!) {\n    orders(first: 5, query: $query) {\n      nodes {\n        name\n        test\n        cancelledAt\n        fulfillments(first: 20) {\n          status\n          events(first: 20) {\n            nodes {\n              status\n            }\n          }\n        }\n      }\n    }\n  }\n": {return: DeliveryByNameQuery, variables: DeliveryByNameQueryVariables},
   "#graphql\n  query fixCurrentProducts($ids: [ID!]!, $keys: [String!]) {\n    nodes(ids: $ids) {\n      ... on Product {\n        id\n        title\n        handle\n        metafields(first: 20, keys: $keys) {\n          nodes {\n            namespace\n            key\n            value\n            reference {\n              ... on Metaobject {\n                handle\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n": {return: FixCurrentProductsQuery, variables: FixCurrentProductsQueryVariables},
   "#graphql\n  query fixChoiceDefinitions {\n    metafieldDefinitions(first: 50, ownerType: PRODUCT, namespace: \"custom\") {\n      nodes {\n        namespace\n        key\n        validations {\n          name\n          value\n        }\n      }\n    }\n  }\n": {return: FixChoiceDefinitionsQuery, variables: FixChoiceDefinitionsQueryVariables},
   "#graphql\n  query fixKeyEntries {\n    species: metaobjects(type: \"species\", first: 50) {\n      nodes {\n        id\n        handle\n      }\n    }\n    foodType: metaobjects(type: \"food_type\", first: 50) {\n      nodes {\n        id\n        handle\n      }\n    }\n    protein: metaobjects(type: \"protein\", first: 50) {\n      nodes {\n        id\n        handle\n      }\n    }\n  }\n": {return: FixKeyEntriesQuery, variables: FixKeyEntriesQueryVariables},
@@ -370,6 +415,8 @@ interface GeneratedMutationTypes {
   "#graphql\n  mutation countryOfferActivate($id: ID!) {\n    discountCodeActivate(id: $id) {\n      userErrors {\n        field\n        message\n        code\n      }\n    }\n  }\n": {return: CountryOfferActivateMutation, variables: CountryOfferActivateMutationVariables},
   "#graphql\n  mutation countryOfferDeactivate($id: ID!) {\n    discountCodeDeactivate(id: $id) {\n      userErrors {\n        field\n        message\n        code\n      }\n    }\n  }\n": {return: CountryOfferDeactivateMutation, variables: CountryOfferDeactivateMutationVariables},
   "#graphql\n  mutation countryOffersSet($metafields: [MetafieldsSetInput!]!) {\n    metafieldsSet(metafields: $metafields) {\n      metafields {\n        id\n      }\n      userErrors {\n        field\n        message\n        code\n      }\n    }\n  }\n": {return: CountryOffersSetMutation, variables: CountryOffersSetMutationVariables},
+  "#graphql\n  mutation deliveryShip($fulfillment: FulfillmentInput!) {\n    fulfillmentCreate(fulfillment: $fulfillment) {\n      fulfillment {\n        id\n      }\n      userErrors {\n        field\n        message\n      }\n    }\n  }\n": {return: DeliveryShipMutation, variables: DeliveryShipMutationVariables},
+  "#graphql\n  mutation deliveryEvent($event: FulfillmentEventInput!) {\n    fulfillmentEventCreate(fulfillmentEvent: $event) {\n      fulfillmentEvent {\n        id\n      }\n      userErrors {\n        field\n        message\n      }\n    }\n  }\n": {return: DeliveryEventMutation, variables: DeliveryEventMutationVariables},
   "#graphql\n  mutation flowTriggerRefillDue($handle: String!, $payload: JSON!) {\n    flowTriggerReceive(handle: $handle, payload: $payload) {\n      userErrors {\n        field\n        message\n      }\n    }\n  }\n": {return: FlowTriggerRefillDueMutation, variables: FlowTriggerRefillDueMutationVariables},
   "#graphql\n  mutation refillMetafieldsSet($metafields: [MetafieldsSetInput!]!) {\n    metafieldsSet(metafields: $metafields) {\n      metafields {\n        key\n      }\n      userErrors {\n        field\n        message\n      }\n    }\n  }\n": {return: RefillMetafieldsSetMutation, variables: RefillMetafieldsSetMutationVariables},
   "#graphql\n  mutation refillPixelCreate($settings: JSON!) {\n    webPixelCreate(webPixel: { settings: $settings }) {\n      webPixel {\n        id\n      }\n      userErrors {\n        code\n        field\n        message\n      }\n    }\n  }\n": {return: RefillPixelCreateMutation, variables: RefillPixelCreateMutationVariables},

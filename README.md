@@ -74,7 +74,8 @@ returned. Re-authentication redirects (a thrown `Response`) pass through untouch
 `read_publications` (B2B catalog coverage), `read_orders` and `write_customers` (Refill Radar
 reads orders and stores the forecast on the customer), `write_pixels` and `read_customer_events`
 (Refill Radar's web pixel), `write_discounts` and `write_validations` (checkout rules),
-`write_cart_transforms` (starter kit bundles).
+`write_cart_transforms` (starter kit bundles), `write_merchant_managed_fulfillment_orders` and
+`write_fulfillments` (demo delivery), `write_app_proxy` (tracking page).
 
 **Protected customer data.** Refill Radar works on the order's customer ID (level 1). The one
 level 2 field it reads is the email of a customer who is due soon, at send time, to address the
@@ -234,6 +235,17 @@ Adding one creates a native discount code, so Shopify checks the country and the
 and no Function is needed. The list lives in the `$app:country-offers` shop metafield. The
 `extensions/checkout-country-offer` block reads it and shows a button that adds the code when the
 order ships to one of those countries.
+
+## Demo delivery and tracking
+
+The store has no carrier, so the customer of a test order moves its delivery along from the order
+status page (`extensions/demo-delivery`). The block calls `/api/delivery` with a session token. The
+server checks that the order is a test order of that customer, then creates the fulfillment or its next
+event, so Shopify's order page and emails work as they do with a real shipment.
+
+The tracking link opens `/apps/track-order`, an app proxy page rendered inside the theme. The tracking
+number is the order number plus an HMAC signature: nothing is stored, and one number says nothing about
+the next order.
 
 ## Starter kit bundles (native vs. Cart Transform)
 
