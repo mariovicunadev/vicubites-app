@@ -6,7 +6,7 @@ import { consentBody, consentChange } from "./consent";
 import { isPermanentFailure, syncCustomerConsent } from "./consent.server";
 
 const now = new Date("2026-12-07T12:00:00Z");
-const recent = "2026-12-07T11:59:00Z";
+const recent = "2026-12-07T11:30:00Z";
 const email = "demo@example.com";
 
 describe("consentChange", () => {
@@ -17,6 +17,14 @@ describe("consentChange", () => {
       consentedAt: recent,
     });
     expect(consentChange({ email, state: "UNSUBSCRIBED", updatedAt: recent }, now)).toEqual({ action: "unsubscribe", email });
+  });
+
+  it("moves a date Klaviyo would reject as too new to 10 minutes ago", () => {
+    for (const updatedAt of ["2026-12-07T11:59:58Z", "2026-12-07T12:00:01Z"]) {
+      expect(consentChange({ email, state: "SUBSCRIBED", updatedAt }, now)).toMatchObject({
+        consentedAt: "2026-12-07T11:50:00.000Z",
+      });
+    }
   });
 
   it("sends nothing for other states, old consent or consent with no date", () => {
