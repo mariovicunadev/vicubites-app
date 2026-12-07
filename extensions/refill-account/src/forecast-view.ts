@@ -73,7 +73,7 @@ export function toCards(entries: ForecastEntry[], today: string, shopUrl: string
     });
 }
 
-/** Reminders are on unless the customer turned them off in checkout. */
-export function remindersOn(value: string | null | undefined): boolean {
-  return value !== "false";
+/** Reminders go to email subscribers, except those who turned them off in an earlier checkout. */
+export function remindersOn(marketingState: string | undefined, choice: string | null | undefined): boolean {
+  return marketingState === "SUBSCRIBED" && choice !== "false";
 }

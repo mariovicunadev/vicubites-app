@@ -8,7 +8,7 @@ import type { PlannedReminder } from "./reminder-plan";
 export type RefillTone = "critical" | "caution" | "neutral";
 
 /** Why a channel skips a due customer. */
-export type SkipReason = "opted_out" | "no_email" | "channel_off";
+export type SkipReason = "opted_out" | "no_email" | "not_subscribed" | "channel_off";
 
 /** One channel's line in the Reminder column. Text is built at render time, in the staff language. */
 export interface ReminderLine {
@@ -117,7 +117,9 @@ export function reminderStatus(
     if (!row.dueSoon) return { channel, kind: "not_due" };
     if (row.optedOut) return { channel, kind: "skipped", reason: "opted_out" };
     const outcome = planned.get(channel);
-    if (outcome === "no_email" || outcome === "channel_off") return { channel, kind: "skipped", reason: outcome };
+    if (outcome === "no_email" || outcome === "not_subscribed" || outcome === "channel_off") {
+      return { channel, kind: "skipped", reason: outcome };
+    }
     return { channel, kind: "pending" };
   });
 }

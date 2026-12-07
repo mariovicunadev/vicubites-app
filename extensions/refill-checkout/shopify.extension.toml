@@ -11,8 +11,12 @@ uid = "defd12e5-5288-35f4-1483-911e327ad62539d75ba0"
 module = "./src/Checkout.tsx"
 target = "purchase.checkout.block.render"
 
-# The reminder choice: written as a cart metafield (copied to the order) and
-# read back from the cart or, for a signed-in buyer, from their saved choice.
+# The email checkbox: written as a cart metafield (copied to the order).
+[[extensions.targeting.metafields]]
+namespace = "$app"
+key = "email_consent"
+
+# Customer metafield: whether a signed-in buyer turned refill reminders off before.
 [[extensions.targeting.metafields]]
 namespace = "$app"
 key = "refill_reminders"

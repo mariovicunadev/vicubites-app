@@ -22,6 +22,6 @@
     "other": "Último pedido el {{date}}, para unos {{count}} días"
   },
   "reorder": "Volver a pedir la misma bolsa",
-  "remindersOn": "Los recordatorios de recarga están activados. Puedes desactivarlos en tu próximo checkout.",
-  "remindersOff": "Los recordatorios de recarga están desactivados. Puedes volver a activarlos en tu próximo checkout."
+  "remindersOn": "Los avisos de recarga están activados. Para dejar de recibirlos, date de baja desde cualquiera de nuestros emails.",
+  "remindersOff": "Los avisos de recarga están desactivados. Marca la casilla de email en tu próxima compra para recibirlos."
 }

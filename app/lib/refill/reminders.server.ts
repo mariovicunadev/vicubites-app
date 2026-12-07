@@ -21,6 +21,7 @@ const REFILL_REMINDER_EMAILS = `#graphql
         id
         defaultEmailAddress {
           emailAddress
+          marketingState
         }
       }
     }
@@ -39,23 +40,26 @@ export function klaviyoKey(): string | null {
   return process.env.KLAVIYO_PRIVATE_KEY || null;
 }
 
-async function customerEmails(graphql: AdminGraphql, customerIds: string[]): Promise<Map<string, string>> {
-  const emails = new Map<string, string>();
+interface CustomerEmail {
+  address: string;
+  /** Subscribed to email marketing in Shopify. */
+  subscribed: boolean;
+}
+
+async function customerEmails(graphql: AdminGraphql, customerIds: string[]): Promise<Map<string, CustomerEmail>> {
+  const emails = new Map<string, CustomerEmail>();
   for (let start = 0; start < customerIds.length; start += EMAIL_BATCH) {
     const { nodes } = await adminGraphql(graphql, REFILL_REMINDER_EMAILS, {
       variables: { ids: customerIds.slice(start, start + EMAIL_BATCH) },
     });
     for (const node of nodes) {
-      const email = node && "defaultEmailAddress" in node ? node.defaultEmailAddress?.emailAddress : null;
-      if (node && "id" in node && email) emails.set(node.id, email);
+      const email = node && "defaultEmailAddress" in node ? node.defaultEmailAddress : null;
+      if (node && "id" in node && email?.emailAddress) {
+        emails.set(node.id, { address: email.emailAddress, subscribed: email.marketingState === "SUBSCRIBED" });
+      }
     }
   }
   return emails;
-}
-
-/** Customer IDs that have an email address; the addresses themselves are dropped here. */
-export async function customersWithEmail(graphql: AdminGraphql, customerIds: string[]): Promise<Set<string>> {
-  return new Set((await customerEmails(graphql, customerIds)).keys());
 }
 
 type StoredForecast = Awaited<ReturnType<typeof prisma.refillForecast.findMany>>[number];
@@ -79,7 +83,7 @@ async function klaviyoDelivery(
   // A deliberate resend needs its own unique_id: Klaviyo ignores a repeated one.
   const suffix = force ? `:resend-${now.getTime()}` : "";
   return async ({ forecast, daysLeft: left }) => {
-    const email = emails.get(forecast.customerId);
+    const email = emails.get(forecast.customerId)?.address;
     if (!email) throw new Error("The customer has no email address.");
     await createKlaviyoEvent(
       apiKey,
@@ -129,7 +133,7 @@ export interface LoadedPlan {
 
 /**
  * Gathers what `planReminders` needs: forecasts, delivered reminders, opt-outs
- * and which customers have an email (IDs only). Reads, never writes or sends.
+ * and which customers have an email and are subscribed (IDs only). Reads, never writes or sends.
  */
 export async function loadReminderPlan(
   graphql: AdminGraphql,
@@ -145,7 +149,8 @@ export async function loadReminderPlan(
   });
   const due = forecasts.filter((forecast) => isDueSoon(forecast, today));
   if (due.length === 0) {
-    const plan = planReminders({ forecasts, sent: [], optedOut: new Set(), withEmail: new Set(), channels, today, force });
+    const none = new Set<string>();
+    const plan = planReminders({ forecasts, sent: [], optedOut: none, withEmail: none, subscribed: none, channels, today, force });
     return { plan, forecasts, runs: countRun(plan, channels), today };
   }
 
@@ -156,21 +161,16 @@ export async function loadReminderPlan(
     select: { customerId: true, species: true, runOutOn: true, channel: true },
   });
 
-  // Only customers a Klaviyo event could still go to need an email lookup.
-  let withEmail = new Set<string>();
-  if (apiKey) {
-    const delivered = new Set(sent.filter((r) => r.channel === "KLAVIYO").map(reminderKey));
-    const lookup = [
-      ...new Set(
-        due
-          .filter((f) => !optedOut.has(f.customerId) && (force || !delivered.has(reminderKey(f))))
-          .map((f) => f.customerId),
-      ),
-    ];
-    if (lookup.length > 0) withEmail = await customersWithEmail(graphql, lookup);
-  }
+  // Only customers a channel could still send to need a lookup. The addresses are dropped here.
+  const delivered = new Set(sent.map((r) => `${r.channel}|${reminderKey(r)}`));
+  const pending = due.filter(
+    (f) => !optedOut.has(f.customerId) && (force || channels.some((channel) => !delivered.has(`${channel}|${reminderKey(f)}`))),
+  );
+  const emails = await customerEmails(graphql, [...new Set(pending.map((f) => f.customerId))]);
+  const withEmail = new Set(emails.keys());
+  const subscribed = new Set([...emails].filter(([, email]) => email.subscribed).map(([id]) => id));
 
-  const plan = planReminders({ forecasts, sent, optedOut, withEmail, channels, today, force });
+  const plan = planReminders({ forecasts, sent, optedOut, withEmail, subscribed, channels, today, force });
   return { plan, forecasts, runs: countRun(plan, channels), today };
 }
 
@@ -178,7 +178,7 @@ export async function loadReminderPlan(
  * Delivers the plan's `send` entries: a `Refill Due` event in Klaviyo and the
  * `Refill due` Flow trigger. Each channel is recorded on its own, so a failure
  * in one never blocks the other. Flow needs no key: it is always on. Opted-out
- * customers, missing emails and disconnected channels are never sent, even with `force`.
+ * and unsubscribed customers, missing emails and disconnected channels are never sent, even with `force`.
  */
 export async function sendDueReminders(
   graphql: AdminGraphql,

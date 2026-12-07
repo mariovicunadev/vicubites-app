@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { bagGramsFrom, hasDryFood, isDryFoodLine, remindersChecked, sameResource, type AppMetafieldEntry } from "./refill";
+import {
+  bagGramsFrom,
+  consentChecked,
+  consentView,
+  hasDryFood,
+  isDryFoodLine,
+  remindersOff,
+  sameResource,
+  type AppMetafieldEntry,
+} from "./refill";
 
 const DOG_FOOD = "gid://shopify/Product/1";
 const TREATS = "gid://shopify/Product/2";
@@ -12,8 +21,8 @@ function field(type: string, id: string, key: string, value: string): AppMetafie
   return { target: { type, id }, metafield: { namespace: "custom", key, value } };
 }
 
-function reminders(type: string, value: string): AppMetafieldEntry {
-  return { target: { type, id: "gid://shopify/Cart/1" }, metafield: { namespace: "$app", key: "refill_reminders", value } };
+function appField(type: string, key: string, value: string | boolean): AppMetafieldEntry {
+  return { target: { type, id: "1" }, metafield: { namespace: "$app", key, value } };
 }
 
 const catalog: AppMetafieldEntry[] = [
@@ -79,23 +88,47 @@ describe("sameResource", () => {
   });
 });
 
-describe("remindersChecked", () => {
-  it("defaults to on", () => {
-    expect(remindersChecked(catalog)).toBe(true);
+describe("consentChecked", () => {
+  it("starts unticked and follows the choice made in this checkout", () => {
+    expect(consentChecked(catalog)).toBe(false);
+    expect(consentChecked([appField("cart", "email_consent", "true")])).toBe(true);
+    expect(consentChecked([appField("cart", "email_consent", true)])).toBe(true);
+    expect(consentChecked([appField("cart", "email_consent", "false")])).toBe(false);
   });
 
-  it("shows the signed-in customer's saved choice", () => {
-    expect(remindersChecked([reminders("customer", "false")])).toBe(false);
+  it("ignores the earlier reminder choice", () => {
+    expect(consentChecked([appField("customer", "refill_reminders", "true")])).toBe(false);
+  });
+});
+
+describe("remindersOff", () => {
+  it("is true only for a saved no", () => {
+    expect(remindersOff(catalog)).toBe(false);
+    expect(remindersOff([appField("customer", "refill_reminders", "true")])).toBe(false);
+    expect(remindersOff([appField("customer", "refill_reminders", "false")])).toBe(true);
+  });
+});
+
+describe("consentView", () => {
+  const guest = { dryFood: true, subscribed: false, remindersOff: false, canChoose: true };
+
+  it("picks the text from the cart", () => {
+    expect(consentView(guest)).toBe("refill");
+    expect(consentView({ ...guest, dryFood: false })).toBe("news");
   });
 
-  it("prefers the choice made in this checkout", () => {
-    expect(remindersChecked([reminders("customer", "false"), reminders("cart", "true")])).toBe(true);
-    expect(remindersChecked([reminders("cart", "false")])).toBe(false);
+  it("shows a subscriber no box, and nothing without dry food", () => {
+    expect(consentView({ ...guest, subscribed: true })).toBe("listed");
+    expect(consentView({ ...guest, subscribed: true, dryFood: false })).toBeNull();
   });
 
-  it("accepts boolean values as well as strings", () => {
-    expect(remindersChecked([{ ...reminders("cart", ""), metafield: { ...reminders("cart", "").metafield, value: false } }])).toBe(
-      false,
-    );
+  it("lets a subscriber who turned reminders off turn them back on", () => {
+    expect(consentView({ ...guest, subscribed: true, remindersOff: true })).toBe("refill");
+    expect(consentView({ ...guest, subscribed: true, remindersOff: true, dryFood: false })).toBeNull();
+  });
+
+  it("shows no box where the choice can't be saved", () => {
+    expect(consentView({ ...guest, canChoose: false })).toBeNull();
+    expect(consentView({ ...guest, subscribed: true, canChoose: false })).toBe("listed");
   });
 });

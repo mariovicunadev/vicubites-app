@@ -58,9 +58,11 @@ export interface OrderData {
   /** B2B orders restock a business, not a pet. */
   isCompanyPurchase: boolean;
   /**
-   * The buyer's refill reminder choice from checkout (`$app:refill_reminders`),
-   * or null when the order doesn't carry one. Only the single-order query reads it.
+   * The email checkbox in checkout (`$app:email_consent`), or null when the buyer
+   * didn't touch it. Only the single-order query reads it.
    */
+  emailConsent: boolean | null;
+  /** The reminder-only checkbox of earlier checkouts (`$app:refill_reminders`); read the same way. */
   refillReminders: boolean | null;
   lines: readonly OrderLine[];
 }
@@ -79,6 +81,7 @@ interface OrderFields {
   processedAt?: unknown;
   customer?: { id: string } | null;
   purchasingEntity?: { __typename?: string } | null;
+  emailConsent?: { value: string } | null;
   refillReminders?: { value: string } | null;
 }
 
@@ -93,7 +96,7 @@ function lineFrom(fields: LineFields): OrderLine {
 }
 
 /** Reads a `boolean` metafield value ("true" / "false"); anything else is no choice. */
-export function reminderChoice(value: string | null | undefined): boolean | null {
+export function checkoutChoice(value: string | null | undefined): boolean | null {
   if (value === "true") return true;
   if (value === "false") return false;
   return null;
@@ -105,7 +108,8 @@ function orderFrom(fields: OrderFields, lines: LineFields[]): OrderData {
     processedAt: String(fields.processedAt ?? ""),
     customerId: fields.customer?.id ?? null,
     isCompanyPurchase: fields.purchasingEntity?.__typename === "PurchasingCompany",
-    refillReminders: reminderChoice(fields.refillReminders?.value),
+    emailConsent: checkoutChoice(fields.emailConsent?.value),
+    refillReminders: checkoutChoice(fields.refillReminders?.value),
     lines: lines.map(lineFrom),
   };
 }

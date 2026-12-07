@@ -139,18 +139,24 @@ a customer decides:
 
 | Extension | Target | What it does |
 |---|---|---|
-| `extensions/refill-checkout/` | `purchase.checkout.block.render` | When the cart holds dog or cat dry food, explains the reminder and shows a "Remind me before this food runs out" checkbox. The choice is written to the `$app.refill_reminders` cart metafield. |
+| `extensions/refill-checkout/` | `purchase.checkout.block.render` | The only email checkbox in checkout, unticked. With dog or cat dry food in the cart it covers Refill Radar alerts plus news and offers; otherwise, news and offers. The choice is written to the `$app.email_consent` cart metafield. |
 | `extensions/refill-account/` | `customer-account.page.render` | A "Refill Radar" page in the customer account: one card per species with days left, run-out date and a "Reorder the same bag" cart link, plus whether reminders are on. |
 
-Reminders are on unless the customer turns them off. The checkbox starts from the choice made
-in this checkout, then the signed-in customer's saved choice, then on. It writes only when the
-customer changes it. The order metafield definition is `cart_to_order_copyable`, so Shopify copies
-the cart value to the order. The `orders/create` webhook stores it per customer (latest order
-wins) in the app database and in the `$app.refill_reminders` customer metafield. Customers who
-opted out get no Klaviyo event and no Flow trigger, and the admin page counts them.
+The order metafield definition is `cart_to_order_copyable`, so Shopify copies the choice to the
+order. When the box is ticked, the `orders/create` webhook subscribes the customer to email
+marketing in Shopify, and the consent webhook carries it to Klaviyo. An unticked box changes
+nothing. A replayed order can't undo a later unsubscribe: the app skips orders over 24 hours old
+and customers who unsubscribed after ordering. A signed-in subscriber sees no box.
+
+Reminders (Klaviyo event and Flow trigger) go only to subscribers. Customers who turned reminders
+off in an earlier version of the checkout stay off until they tick the box with dry food in the
+cart; that choice lives in the app database and in the `$app.refill_reminders` customer metafield.
+The store's own "Email me with news and offers" option is turned off in Settings → Checkout, so
+buyers see one box.
 
 Both extensions are rendering only. The checkout block reads product metafields through
-`appMetafields`, and the account page reads the customer's two metafields through the Customer
+`appMetafields`, and the account page reads the customer's two metafields and
+subscription state through the Customer
 Account API. Neither has network access or calls the app backend. The dry food rule and the
 forecast format are duplicated in the extensions, with contract tests in the app that keep both
 copies in sync.

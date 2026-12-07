@@ -13,6 +13,7 @@ const CUSTOMER_ACCOUNT_API = "shopify://customer-account/api/2026-10/graphql.jso
 /** Validated against the Customer Account API 2026-10. */
 const REFILL_RADAR_QUERY = `query RefillRadarPage {
   customer {
+    emailAddress { marketingState }
     forecast: metafield(namespace: "$app", key: "refill_forecast") { value }
     reminders: metafield(namespace: "$app", key: "refill_reminders") { value }
   }
@@ -20,7 +21,11 @@ const REFILL_RADAR_QUERY = `query RefillRadarPage {
 }`;
 
 interface RefillRadarData {
-  customer: { forecast: { value: string } | null; reminders: { value: string } | null } | null;
+  customer: {
+    emailAddress: { marketingState: string } | null;
+    forecast: { value: string } | null;
+    reminders: { value: string } | null;
+  } | null;
   shop: { url: string };
 }
 
@@ -51,7 +56,7 @@ function RefillPage() {
         setState({
           status: "ready",
           cards: toCards(parseForecasts(data.customer?.forecast?.value), today, data.shop.url),
-          reminders: remindersOn(data.customer?.reminders?.value),
+          reminders: remindersOn(data.customer?.emailAddress?.marketingState, data.customer?.reminders?.value),
         });
       })
       .catch(() => setState({ status: "error" }));

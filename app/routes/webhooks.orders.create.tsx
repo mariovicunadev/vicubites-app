@@ -1,5 +1,6 @@
 import type { ActionFunctionArgs } from "react-router";
 
+import { subscribeFromOrder } from "../lib/refill/email-consent.server";
 import { recordPreference } from "../lib/refill/preference.server";
 import { sendDueReminders } from "../lib/refill/reminders.server";
 import { fetchOrder, recordOrder, refreshCustomer } from "../lib/refill/store.server";
@@ -13,9 +14,9 @@ interface OrderCreatePayload {
  * `orders/create`: reads the order through GraphQL (the same fields as the
  * bulk load, instead of the REST-shaped payload), stores its dry food and
  * recomputes that customer's forecast. Replays are harmless: purchases are
- * upserted and the forecast is recomputed from the same rows. The buyer's
- * reminder choice from checkout is stored before reminders run, so turning
- * them off takes effect on this very order.
+ * upserted, the forecast is recomputed from the same rows, and an old order
+ * never changes email consent. The email box from checkout is applied before
+ * reminders run, so it takes effect on this very order.
  */
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { admin, payload, shop, topic } = await authenticate.webhook(request);
@@ -29,8 +30,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const order = await fetchOrder(admin.graphql, orderId);
   if (!order?.customerId) return new Response();
 
+  if (await subscribeFromOrder(admin.graphql, order)) {
+    console.info(`${topic} ${orderId}: ${order.customerId} subscribed to emails`);
+  }
   if (await recordPreference(admin.graphql, shop, order)) {
-    console.info(`${topic} ${orderId}: refill reminders ${order.refillReminders ? "on" : "off"} for ${order.customerId}`);
+    console.info(`${topic} ${orderId}: refill reminder choice stored for ${order.customerId}`);
   }
 
   const purchases = await recordOrder(shop, order);

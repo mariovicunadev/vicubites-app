@@ -5,7 +5,7 @@ import { purchasesFromOrder, type OrderLine } from "./orders";
 
 /**
  * Contract between the checkout block and the forecast: the block shows the
- * reminder choice exactly for the lines the forecast counts as dry food.
+ * Refill Radar text exactly for the lines the forecast counts as dry food.
  */
 const lines: OrderLine[] = [
   { quantity: 1, variantId: "v1", bagGrams: "7000", species: "dog", kcalPerKg: "3600" },
@@ -40,6 +40,7 @@ describe("checkout block and forecast agree on dry food", () => {
       processedAt: "2026-11-09T10:00:00Z",
       customerId: "c",
       isCompanyPurchase: false,
+      emailConsent: null,
       refillReminders: null,
       lines: [line],
     };

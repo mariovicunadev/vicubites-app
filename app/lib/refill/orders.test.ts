@@ -5,7 +5,7 @@ import {
   orderFromBulkNode,
   orderFromQuery,
   purchasesFromOrder,
-  reminderChoice,
+  checkoutChoice,
   type OrderData,
   type OrderLine,
 } from "./orders";
@@ -25,6 +25,7 @@ function order(lines: OrderLine[], overrides: Partial<OrderData> = {}): OrderDat
     processedAt: "2026-10-14T10:00:00Z",
     customerId: "gid://shopify/Customer/1",
     isCompanyPurchase: false,
+    emailConsent: null,
     refillReminders: null,
     lines,
     ...overrides,
@@ -109,6 +110,13 @@ describe("order adapters", () => {
     expect(fromQuery).toMatchObject({ customerId: null, isCompanyPurchase: true, refillReminders: null });
   });
 
+  it("reads the email checkbox from the order metafield", () => {
+    const base = { id: "gid://shopify/Order/3", processedAt: "2026-11-09T10:00:00Z", lineItems: { nodes: [] } };
+    expect(orderFromQuery({ ...base, emailConsent: { value: "true" } }).emailConsent).toBe(true);
+    expect(orderFromQuery({ ...base, emailConsent: { value: "false" } }).emailConsent).toBe(false);
+    expect(orderFromQuery(base).emailConsent).toBeNull();
+  });
+
   it("reads the buyer's reminder choice from the order metafield", () => {
     const base = { id: "gid://shopify/Order/3", processedAt: "2026-11-09T10:00:00Z", lineItems: { nodes: [] } };
     expect(orderFromQuery({ ...base, refillReminders: { value: "false" } }).refillReminders).toBe(false);
@@ -117,11 +125,11 @@ describe("order adapters", () => {
   });
 });
 
-describe("reminderChoice", () => {
+describe("checkoutChoice", () => {
   it("accepts only boolean metafield values", () => {
-    expect(reminderChoice("true")).toBe(true);
-    expect(reminderChoice("false")).toBe(false);
-    expect(reminderChoice("no")).toBeNull();
-    expect(reminderChoice(undefined)).toBeNull();
+    expect(checkoutChoice("true")).toBe(true);
+    expect(checkoutChoice("false")).toBe(false);
+    expect(checkoutChoice("no")).toBeNull();
+    expect(checkoutChoice(undefined)).toBeNull();
   });
 });
