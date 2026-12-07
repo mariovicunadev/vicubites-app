@@ -2,7 +2,7 @@
 
 | Field     | Value |
 |-----------|-------|
-| Status    | In review |
+| Status    | Done |
 | Branch    | `feature/036-klaviyo-consent` |
 
 ## Goal
@@ -29,6 +29,7 @@ A shopper who agrees to marketing emails in Shopify (checkout, newsletter form, 
 - Subscriptions are live calls, without `historical_import`. That mode rejects a consent date only seconds old, and a date moved back fails for a shopper who unsubscribed and returned minutes later. The Klaviyo account's default opt-in is set to single: the shopper already agreed in Shopify, so no confirmation email is sent. Klaviyo records the time it received the consent; Shopify keeps the original.
 - A network error, 429 or 5xx from Klaviyo answers 500 so Shopify retries. Other errors are logged: a retry would fail the same way.
 - The email address is read at send time, never stored or logged.
+- Klaviyo can suppress a new profile on its own ("Bot protection"), as it did with one test signup. The consent stays "Subscribed" and the suppression is removed on the profile.
 
 ## Access scopes
 
@@ -36,7 +37,7 @@ Shopify: none added (`write_customers` includes reading). Klaviyo private key: `
 
 ## Acceptance criteria
 
-- [ ] A new email in the newsletter form ends as "Subscribed" in Klaviyo, with source "Shopify".
+- [x] A new email in the newsletter form ends as "Subscribed" in Klaviyo, with source "Shopify".
 - [x] A checkout with the box ticked does too, for a new customer.
 - [x] A checkout with the box unticked does not subscribe the profile.
 - [x] Unsubscribing the customer in Shopify shows as unsubscribed in Klaviyo.

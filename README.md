@@ -151,7 +151,7 @@ and customers who unsubscribed after ordering. A signed-in subscriber sees no bo
 Reminders (Klaviyo event and Flow trigger) go only to subscribers. Customers who turned reminders
 off in an earlier version of the checkout stay off until they tick the box with dry food in the
 cart; that choice lives in the app database and in the `$app.refill_reminders` customer metafield.
-The store's own "Email me with news and offers" option is turned off in Settings → Checkout, so
+The store's own "Email me with news and offers" option is set to "Sign-in only" in Settings → Checkout, so
 buyers see one box.
 
 Both extensions are rendering only. The checkout block reads product metafields through
