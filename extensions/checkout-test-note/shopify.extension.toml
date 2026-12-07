@@ -1,0 +1,16 @@
+api_version = "2026-10"
+
+[[extensions]]
+name = "Test payment note"
+handle = "checkout-test-note"
+uid = "5f906e04-3ded-48a7-b0c5-69376f8731568be08e76"
+type = "ui_extension"
+
+# Right above the payment methods, where the card number is needed.
+[[extensions.targeting]]
+module = "./src/Checkout.tsx"
+target = "purchase.checkout.payment-method-list.render-before"
+
+[extensions.capabilities]
+api_access = false
+network_access = false
