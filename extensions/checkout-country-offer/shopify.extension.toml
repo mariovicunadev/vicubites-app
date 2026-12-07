@@ -1,0 +1,21 @@
+api_version = "2026-10"
+
+[[extensions]]
+name = "Country offer"
+handle = "checkout-country-offer"
+uid = "d0f276ec-58a2-49a3-ab0f-618249bc1b1860b3db15"
+type = "ui_extension"
+
+# Dynamic target: the merchant places the block in the checkout editor.
+[[extensions.targeting]]
+module = "./src/Checkout.tsx"
+target = "purchase.checkout.block.render"
+
+# The offers, one per country, managed on the app's Checkout rules page.
+[[extensions.targeting.metafields]]
+namespace = "$app"
+key = "country-offers"
+
+[extensions.capabilities]
+api_access = false
+network_access = false

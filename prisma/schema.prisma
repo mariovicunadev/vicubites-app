@@ -5,12 +5,12 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
-// enough when changing adapters.
-// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
+// Postgres on Neon. The app connects through the pooled URL (PgBouncer), so many short-lived
+// serverless functions share a few database connections; migrations need a direct connection.
 datasource db {
-  provider = "sqlite"
-  url      = "file:dev.sqlite"
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 model Session {
@@ -31,4 +31,162 @@ model Session {
   emailVerified Boolean?  @default(false)
   refreshToken        String?
   refreshTokenExpires DateTime?
+}
+
+// One row per bulk operation the app starts. Shopify keeps result files for
+// seven days; this table keeps the history and the state the UI shows.
+model BulkJob {
+  id              String    @id @default(cuid())
+  shop            String
+  operationId     String    @unique
+  kind            String
+  status          String
+  errorCode       String?
+  objectCount     Int       @default(0)
+  rootObjectCount Int       @default(0)
+  url             String?
+  partialDataUrl  String?
+  urlExpiresAt    DateTime?
+  createdAt       DateTime  @default(now())
+  completedAt     DateTime?
+  // Set once the result has been consumed (for example, an audit evaluated).
+  processedAt     DateTime?
+  fixRun          FixRun?
+
+  @@index([shop, kind, createdAt])
+}
+
+// Latest Nutrition Data Health result per product, replaced on every audit.
+model ProductHealth {
+  id          String   @id @default(cuid())
+  shop        String
+  productId   String
+  title       String
+  handle      String
+  status      String
+  score       Int
+  // JSON array of { ruleId, passed, missing } (SQLite has no JSON column type).
+  results     String
+  auditJobId  String
+  auditedAt   DateTime
+
+  @@unique([shop, productId])
+  @@index([shop, score])
+}
+
+// A bulk fix: the plan reviewed in the preview, then the job that applied it.
+// The plan's product order is the JSONL line order, so result lines map back.
+model FixRun {
+  id        String   @id @default(cuid())
+  shop      String
+  // JSON FixPlan (products with their changes, skipped rows).
+  plan      String
+  jobId     String?  @unique
+  job       BulkJob? @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  // JSON array of FixOutcome, set once the job's result is processed.
+  results   String?
+  createdAt DateTime @default(now())
+
+  @@index([shop, createdAt])
+}
+
+// Dry food bought per order and species: what Refill Radar forecasts from.
+// Unique per order and species, so a repeated webhook delivery is a no-op.
+model RefillPurchase {
+  id          String   @id @default(cuid())
+  shop        String
+  customerId  String
+  orderId     String
+  species     String
+  kcal        Float
+  // Main dry food variant of the purchase, for the storefront reorder button.
+  variantId   String?
+  processedAt DateTime
+
+  @@unique([shop, orderId, species])
+  @@index([shop, customerId])
+}
+
+// Latest Refill Radar forecast per customer and species, recomputed from
+// their purchases. Dates are `YYYY-MM-DD`, which sort as text.
+model RefillForecast {
+  id          String   @id @default(cuid())
+  shop        String
+  customerId  String
+  species     String
+  basis       String
+  daysOfFood  Int
+  lastOrderOn String
+  runOutOn    String
+  updatedAt   DateTime @updatedAt
+
+  @@unique([shop, customerId, species])
+  @@index([shop, runOutOn])
+}
+
+// A customer's choice about refill reminders, made in checkout and copied to
+// the order. No row means reminders are on. The latest order wins.
+model RefillPreference {
+  id         String   @id @default(cuid())
+  shop       String
+  customerId String
+  reminders  Boolean
+  // The order that carried the choice, and when it was processed
+  orderId    String
+  decidedAt  DateTime
+  updatedAt  DateTime @updatedAt
+
+  @@unique([shop, customerId])
+}
+
+// Storefront reminder events from the Refill Radar web pixel. No customer
+// identity: the browser's client ID links a reminder to a later checkout.
+model RefillEvent {
+  id        String   @id @default(cuid())
+  shop      String
+  clientId  String
+  // reminder_viewed, reminder_clicked or checkout_completed
+  name      String
+  species   String?
+  bucket    String?
+  // Numeric order ID, on checkout_completed only.
+  orderId   String?
+  createdAt DateTime @default(now())
+
+  @@index([shop, createdAt])
+}
+
+// One Klaviyo `Refill Due` send per customer, species and run-out date.
+model RefillReminder {
+  id         String   @id @default(cuid())
+  shop       String
+  customerId String
+  species    String
+  runOutOn   String
+  // KLAVIYO or FLOW: each channel is deduplicated on its own
+  channel    String   @default("KLAVIYO")
+  // SENT or FAILED
+  status     String
+  error      String?
+  sentAt     DateTime @default(now())
+
+  @@unique([shop, customerId, species, runOutOn, channel])
+}
+
+// One row per Shopify B2B object synced to HubSpot (spec 010). Contacts are
+// keyed by their CompanyContact GID: the app never stores their email.
+model CrmSyncRecord {
+  id         String   @id @default(cuid())
+  shop       String
+  // COMPANY or CONTACT
+  objectType String
+  shopifyId  String
+  hubspotId  String?
+  // SYNCED or FAILED
+  status     String
+  error      String?
+  syncedAt   DateTime @default(now())
+
+  @@unique([shop, objectType, shopifyId])
+  @@index([shop, syncedAt])
 }

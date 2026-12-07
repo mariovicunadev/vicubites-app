@@ -1,0 +1,17 @@
+api_version = "2026-10"
+
+[[extensions]]
+name = "Demo delivery"
+handle = "demo-delivery"
+uid = "fbc7b03a-5137-4a67-a79f-d3e71147ab961a687ccc"
+type = "ui_extension"
+
+# On the order status page, placed in the checkout and accounts editor.
+[[extensions.targeting]]
+module = "./src/OrderStatus.tsx"
+target = "customer-account.order-status.block.render"
+
+# Calls the app's backend, which creates the fulfillment and its events.
+[extensions.capabilities]
+api_access = false
+network_access = true

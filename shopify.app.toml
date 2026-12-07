@@ -1,40 +1,17 @@
 # Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
 
 client_id = "d313b885e5cb92bb34246ca58e433fb3"
-application_url = "https://example.com"
+application_url = "https://vicubites-app.vercel.app"
 embedded = true
 name = "vicubites-app"
 
 [access_scopes]
+# Least privilege: each feature adds only the scopes it needs.
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "write_products,write_metaobjects,write_metaobject_definitions"
-
-[product.metafields.app.demo_info]
-type = "single_line_text_field"
-name = "Demo Source Info"
-description = "Tracks products created by the Shopify app template for development"
-
-  [product.metafields.app.demo_info.access]
-  admin = "merchant_read_write"
-
-[metaobjects.app.example]
-name = "Example"
-description = "An example metaobject definition created by this template"
-
-  [metaobjects.app.example.access]
-  admin = "merchant_read_write"
-
-[metaobjects.app.example.fields.title]
-name = "Title"
-type = "single_line_text_field"
-required = true
-
-[metaobjects.app.example.fields.description]
-name = "Description"
-type = "multi_line_text_field"
+scopes = "read_products,write_products,read_metaobject_definitions,read_metaobjects,read_publications,read_orders,write_orders,write_customers,write_pixels,read_customer_events,write_discounts,write_validations,write_cart_transforms,write_merchant_managed_fulfillment_orders,write_fulfillments,write_app_proxy,customer_read_customers"
 
 [webhooks]
-api_version = "2027-01"
+api_version = "2026-10"
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/app/uninstalled"
@@ -44,35 +21,82 @@ api_version = "2027-01"
   uri = "/webhooks/app/scopes_update"
   topics = [ "app/scopes_update" ]
 
-[events]
-api_version = "2026-10"
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/bulk_operations/finish"
+  topics = [ "bulk_operations/finish" ]
 
-  [[events.subscription]]
-  handle = "product-price-change"
-  topic = "Product"
-  actions = [ "update" ]
-  triggers = [ "product.variants.price", "product.variants.compareAtPrice" ]
-  uri = "/webhooks/products/update"
-  query = """
-  query product_variant_price_change($productId: ID!, $variantsId: ID!) {\r
-    product(id: $productId) {\r
-      id\r
-      title\r
-      status\r
-    }\r
-    productVariant(id: $variantsId) {\r
-      id\r
-      title\r
-      price\r
-      compareAtPrice\r
-    }\r
-  }\r
-  """
-  query_filter = "product.status:'ACTIVE'"
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders/create"
+  topics = [ "orders/create" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/customers/consent"
+  topics = [ "customers/create", "customers_email_marketing_consent/update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/companies"
+  topics = [ "companies/create", "companies/update", "company_contacts/create", "company_contacts/update" ]
+
+# Refill Radar forecast, owned by the app ($app namespace). Merchants can read
+# it on the customer. The customer account page reads the forecast and the
+# reminder choice; Liquid reads $app metafields whatever their storefront access.
+[customer.metafields.app.refill_run_out]
+type = "date"
+name = "Refill run-out date"
+description = "Earliest date any of this customer's pets is expected to run out of dry food (Refill Radar)."
+access.admin = "merchant_read"
+
+[customer.metafields.app.refill_forecast]
+type = "json"
+name = "Refill forecast"
+description = "Refill Radar forecast per species: basis, days of food, last order and run-out dates, last variant."
+access.admin = "merchant_read"
+access.customer_account = "read"
+
+[customer.metafields.app.refill_variants]
+type = "list.variant_reference"
+name = "Refill last bags"
+description = "Last dry food bag (variant) bought for each species, used by the storefront reorder button (Refill Radar)."
+access.admin = "merchant_read"
+
+[customer.metafields.app.refill_reminders]
+type = "boolean"
+name = "Refill reminders"
+description = "Refill reminder choice: false if the customer turned them off. Sent only to email subscribers (Refill Radar)."
+access.admin = "merchant_read"
+access.customer_account = "read"
+
+# Set in checkout as a cart metafield by the Refill Radar block and copied to
+# the order when it's placed; the orders/create webhook reads it.
+[order.metafields.app.email_consent]
+type = "boolean"
+name = "Email consent"
+description = "Whether the buyer ticked the email box in checkout."
+access.admin = "merchant_read"
+capabilities.cart_to_order_copyable = true
+
+# Earlier orders only: checkout no longer writes it.
+[order.metafields.app.refill_reminders]
+type = "boolean"
+name = "Refill reminders"
+description = "Whether the buyer asked for refill reminders in checkout (Refill Radar)."
+access.admin = "merchant_read"
+capabilities.cart_to_order_copyable = true
+
+# Public tracking page: https://<store>/apps/track-order
+[app_proxy]
+url = "https://vicubites-app.vercel.app/proxy/track"
+prefix = "apps"
+subpath = "track-order"
 
 [auth]
-redirect_urls = [ "https://example.com/api/auth" ]
+redirect_urls = [ "https://vicubites-app.vercel.app/auth/callback" ]
 
 [build]
-include_config_on_deploy = true
 automatically_update_urls_on_dev = true
+
+# Origins that storefront code (theme app extension, web pixel) contacts. Shopify enforces this list
+# on the online store; a new external origin is declared in the same change that adds it.
+# Docs: https://shopify.dev/docs/apps/build/security/storefront/declare-network-access
+[network_access]
+allowed_sources = [ "https://vicubites-app.vercel.app" ]

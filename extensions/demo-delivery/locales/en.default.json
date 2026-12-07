@@ -1,0 +1,20 @@
+{
+  "heading": "Try the delivery",
+  "intro": "This is a test order and nothing ships. Move the delivery one step at a time: the order updates like a real one.",
+  "signIn": "Sign in to try it",
+  "stage": {
+    "confirmed": "Now: order confirmed",
+    "shipped": "Now: shipped",
+    "in_transit": "Now: in transit",
+    "out_for_delivery": "Now: out for delivery",
+    "delivered": "Now: delivered"
+  },
+  "next": {
+    "shipped": "Ship the order",
+    "in_transit": "Put it in transit",
+    "out_for_delivery": "Send it out for delivery",
+    "delivered": "Deliver it"
+  },
+  "reload": "Reload the page to see the new status in your order.",
+  "failed": "The delivery could not be updated. Try again."
+}

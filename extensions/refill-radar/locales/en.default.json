@@ -1,0 +1,27 @@
+{
+  "refill": {
+    "pets": {
+      "dog": "dog",
+      "cat": "cat"
+    },
+    "runs_out_html": "Your {{ pet }}'s food is expected to run out around <strong>{{ date }}</strong>.",
+    "ran_out_html": "Your {{ pet }}'s food may have run out on <strong>{{ date }}</strong>.",
+    "basis": {
+      "estimate": "Estimated from the bag size.",
+      "cadence": "Based on how often you reorder."
+    },
+    "sample_bag": "Chicken & Rice · 7 kg",
+    "reorder": "Reorder",
+    "view_product": "View product",
+    "note": "An estimate to help you reorder in time, not feeding advice.",
+    "month_names": "January,February,March,April,May,June,July,August,September,October,November,December",
+    "date_pattern": "{{ month }} {{ day }}"
+  },
+  "starter_kit": {
+    "recipe": "Dry food recipe",
+    "treat": "Treat flavor",
+    "note": "Your kit ships as the recipe and treat you choose.",
+    "hint_inactive": "Starter kit picker: turn on bundles in the Vicubites Ops app to show the options.",
+    "hint_other_product": "Starter kit picker: shows only on the starter kit product."
+  }
+}

@@ -2,7 +2,7 @@
   "name": "vicubites-app",
   "private": true,
   "scripts": {
-    "build": "react-router build",
+    "build": "prisma generate && react-router build",
     "dev": "shopify app dev",
     "config:link": "shopify app config link",
     "generate": "shopify app generate",
@@ -12,12 +12,14 @@
     "start": "react-router-serve ./build/server/index.js",
     "docker-start": "npm run setup && npm run start",
     "setup": "prisma generate && prisma migrate deploy",
-    "lint": "eslint --ignore-path .gitignore --cache --cache-location ./node_modules/.cache/eslint .",
+    "lint": "eslint --ignore-path .gitignore --ignore-pattern app/types --cache --cache-location ./node_modules/.cache/eslint .",
     "shopify": "shopify",
     "prisma": "prisma",
     "graphql-codegen": "graphql-codegen",
     "vite": "vite",
-    "typecheck": "react-router typegen && tsc --noEmit"
+    "typecheck": "react-router typegen && tsc --noEmit && tsc -p extensions/nutrition-health-block && tsc -p extensions/refill-radar-pixel && tsc -p extensions/refill-reward && tsc -p extensions/order-limit && tsc -p extensions/starter-kit-expand && tsc -p extensions/refill-checkout && tsc -p extensions/refill-account && tsc -p extensions/checkout-quantity && tsc -p extensions/checkout-test-note && tsc -p extensions/checkout-country-offer && tsc -p extensions/demo-delivery",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "type": "module",
   "engines": {
@@ -29,16 +31,18 @@
     "@react-router/fs-routes": "7.18.2",
     "@react-router/node": "7.18.2",
     "@react-router/serve": "7.18.2",
+    "@shopify/admin-api-client": "^2.0.1",
     "@shopify/app-bridge-react": "^4.2.4",
+    "@shopify/cli": "4.9.4",
     "@shopify/shopify-app-react-router": "^4.0.0",
     "@shopify/shopify-app-session-storage-prisma": "^11.0.0",
+    "@vercel/react-router": "1.3.7",
     "isbot": "^5.1.31",
     "prisma": "^6.16.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router": "7.18.2",
-    "vite-tsconfig-paths": "^5.1.4",
-    "@shopify/cli": "4.9.4"
+    "vite-tsconfig-paths": "^5.1.4"
   },
   "devDependencies": {
     "@shopify/api-codegen-preset": "^1.2.0",
@@ -58,7 +62,8 @@
     "graphql-config": "^5.1.1",
     "prettier": "^3.6.2",
     "typescript": "^5.9.3",
-    "vite": "^6.3.6"
+    "vite": "^6.3.6",
+    "vitest": "^5.0.5"
   },
   "workspaces": [
     "extensions/*"
@@ -72,11 +77,6 @@
   },
   "resolutions": {
     "qs": "^6.16.0"
-  },
-  "pnpm": {
-    "overrides": {
-      "qs": "^6.16.0"
-    }
   },
   "author": "mario"
 }

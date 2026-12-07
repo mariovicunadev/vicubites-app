@@ -1,0 +1,8 @@
+{
+  "empty": "No hay ofertas activas. Añade una en la app, en Checkout rules.",
+  "heading": "Envío gratis a {{country}}",
+  "body": "Un uso por cliente. Puedes combinarlo con un código de descuento.",
+  "claim": "Quiero envío gratis",
+  "claimed": "Envío gratis a {{country}} aplicado.",
+  "failed": "No se pudo aplicar la oferta. Cada cliente puede usarla una vez."
+}

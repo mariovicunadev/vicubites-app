@@ -1,0 +1,13 @@
+{
+  "refill": {
+    "heading": "Know before the bag runs out",
+    "checkbox": "Email me a Refill Radar alert before this food runs out, plus news and offers"
+  },
+  "news": {
+    "heading": "News for their bowl",
+    "checkbox": "Email me new recipes and offers"
+  },
+  "unsubscribe": "Unsubscribe anytime.",
+  "listed": "You're on the list. We'll email you before this food runs out.",
+  "saveFailed": "We couldn't save your choice. Please try again."
+}

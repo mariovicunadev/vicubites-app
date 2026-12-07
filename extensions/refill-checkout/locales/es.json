@@ -1,0 +1,13 @@
+{
+  "refill": {
+    "heading": "Entérate antes de que se acabe la bolsa",
+    "checkbox": "Quiero un aviso del Radar de recarga por email antes de que se acabe esta comida, además de novedades y ofertas"
+  },
+  "news": {
+    "heading": "Novedades para su plato",
+    "checkbox": "Quiero recibir recetas nuevas y ofertas por email"
+  },
+  "unsubscribe": "Date de baja cuando quieras.",
+  "listed": "Ya estás en la lista. Te escribiremos antes de que se acabe esta comida.",
+  "saveFailed": "No pudimos guardar tu elección. Vuelve a intentarlo."
+}

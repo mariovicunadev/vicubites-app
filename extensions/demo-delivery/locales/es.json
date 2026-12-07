@@ -1,0 +1,20 @@
+{
+  "heading": "Prueba la entrega",
+  "intro": "Este es un pedido de prueba y no se envía nada. Avanza la entrega paso a paso: el pedido se actualiza como uno real.",
+  "signIn": "Inicia sesión para probarla",
+  "stage": {
+    "confirmed": "Ahora: pedido confirmado",
+    "shipped": "Ahora: enviado",
+    "in_transit": "Ahora: en camino",
+    "out_for_delivery": "Ahora: en reparto",
+    "delivered": "Ahora: entregado"
+  },
+  "next": {
+    "shipped": "Enviar el pedido",
+    "in_transit": "Ponerlo en camino",
+    "out_for_delivery": "Sacarlo a reparto",
+    "delivered": "Entregarlo"
+  },
+  "reload": "Recarga la página para ver el nuevo estado en tu pedido.",
+  "failed": "No se pudo actualizar la entrega. Inténtalo de nuevo."
+}
