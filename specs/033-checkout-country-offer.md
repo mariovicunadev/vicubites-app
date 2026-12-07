@@ -28,7 +28,8 @@ A shopper whose order ships to Venezuela can claim free shipping with one button
 ## Acceptance criteria
 
 - [x] In checkout, `ENVIOVE` typed by hand removes the shipping cost to Venezuela, on its own and together with `WELCOME10`.
-- [ ] The block's button does the same, in English and Spanish.
+- [x] The block's button does the same in English.
+- [ ] It does in Spanish.
 - [ ] With another country, the block hides and the code is rejected.
 - [x] Access scopes: none added.
 - [x] `npm run typecheck`, `npm run lint` and `npm test` pass.
