@@ -4,14 +4,16 @@ An embedded Shopify app for **Vicubites**, a premium dog and cat food brand that
 owners (one-time and autoship) and to businesses (veterinary clinics, pet shops, groomers).
 It runs inside the Shopify admin as a custom app for the brand's store.
 
+> Status: **v1.0**, running in production on the brand's development store.
+>
 > Vicubites is a fictional brand. The store, products and customers are demo data.
 
 ## Modules
 
-| Module | Problem | Status |
-|---|---|---|
-| **Nutrition Data Health** | Pet food listings need complete nutrition data (guaranteed analysis, ingredients, feeding guide), accessible images and B2B catalog coverage. Gaps hurt search filters, SEO and wholesale buyers, and the admin has no single view of them. The module scores every product, flags what's missing and fixes it in bulk. | In development |
-| **Refill Radar** | Food runs out on a predictable schedule, but one-time buyers who aren't reminded often reorder elsewhere. The module predicts each customer's run-out date from bag size and daily portion (or their real reorder cadence) and triggers reminders through Shopify Flow and Klaviyo. | In development: forecast, webhook, admin page, storefront reminder, web pixel, Klaviyo events and Flow trigger done |
+| Module | What it solves |
+|---|---|
+| **Nutrition Data Health** | Pet food listings need complete nutrition data (guaranteed analysis, ingredients, feeding guide), accessible images and B2B catalog coverage. Gaps hurt search filters, SEO and wholesale buyers, and the admin has no single view of them. The module scores every product, flags what's missing and fixes it in bulk. |
+| **Refill Radar** | Food runs out on a predictable schedule, but one-time buyers who aren't reminded often reorder elsewhere. The module predicts each customer's run-out date from bag size and daily portion (or their real reorder cadence) and triggers reminders through Shopify Flow and Klaviyo. |
 
 B2B accounts also reach the sales team's CRM: companies and their contacts are kept in sync with
 HubSpot (see [B2B CRM](#b2b-crm-hubspot)), and two checkout rules built as Shopify Functions
@@ -52,6 +54,7 @@ app/
 ├── routes/               # thin routes: authenticate → app/lib → render
 ├── types/                # generated Admin API types (committed)
 └── shopify.server.ts     # app config: API version, session storage
+extensions/               # Functions, checkout, customer account, admin, theme, pixel and Flow
 specs/                    # one spec per feature, written before the code
 ```
 
@@ -496,3 +499,14 @@ Optional, in the same `.env`:
   are mocked in tests, so CI needs no secrets.
 - Current Shopify documentation is the source of truth; GraphQL operations are validated against
   the pinned API version before they're committed.
+
+## Changelog
+
+- **v1.0:** first release.
+  - Catalog: product health scores, bulk fixes, catalog export and a health block on the admin product page.
+  - Refill Radar: run-out forecast, storefront reminder, Klaviyo and Flow reminders, checkout block and customer
+    account page.
+  - Checkout: refill reward, order limit, starter kit, quantity controls, free shipping by country and one email
+    checkbox.
+  - Integrations: B2B sync with HubSpot and email consent sync with Klaviyo.
+  - Demo delivery with a tracking page. Admin and extensions in English and Spanish.
