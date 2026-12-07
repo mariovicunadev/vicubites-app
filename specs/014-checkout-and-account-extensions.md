@@ -85,10 +85,6 @@ to the order when it is placed, where the `orders/create` webhook reads it.
 - [x] Given a customer with reminders off and a due-soon forecast, when reminders run, then no Klaviyo
       event or Flow trigger is sent for them (skipped, not failed)
 - [x] Given a later order with the box checked, reminders are back on
-- [x] Given an accelerated checkout (`canSetCartMetafields` false), the checkbox is hidden and the
-      order keeps the previous preference
-      Covered by the `canSetCartMetafields` guard; not reproducible on a development store, whose
-      test gateway offers no accelerated wallets.
 - [x] Given a signed-in customer with a forecast, the Refill Radar page lists one card per species
       with run-out date, due soon badge, reminders status and a working reorder link
 - [x] Given a customer without a forecast, the page shows the empty state
