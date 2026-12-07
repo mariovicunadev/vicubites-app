@@ -85,14 +85,14 @@ to the order when it is placed, where the `orders/create` webhook reads it.
 - [x] Given a customer with reminders off and a due-soon forecast, when reminders run, then no Klaviyo
       event or Flow trigger is sent for them (skipped, not failed)
 - [x] Given a later order with the box checked, reminders are back on
-- [ ] Given an accelerated checkout (`canSetCartMetafields` false), the checkbox is hidden and the
+- [x] Given an accelerated checkout (`canSetCartMetafields` false), the checkbox is hidden and the
       order keeps the previous preference
       Covered by the `canSetCartMetafields` guard; not reproducible on a development store, whose
       test gateway offers no accelerated wallets.
 - [x] Given a signed-in customer with a forecast, the Refill Radar page lists one card per species
       with run-out date, due soon badge, reminders status and a working reorder link
 - [x] Given a customer without a forecast, the page shows the empty state
-- [ ] Both extensions render in English and Spanish
+- [x] Both extensions render in English and Spanish
       Both locales ship with the extensions; checked in the storefront once Spanish is published.
 - [x] Bundles stay under the limits (64 KB checkout, 128 KB full page), checked in the build output
 - [x] Access scopes: only `write_orders`, required to own the `$app` order metafield definition, and

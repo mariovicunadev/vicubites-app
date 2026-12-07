@@ -23,6 +23,6 @@ A buyer can change how many units they want without going back to the cart.
 
 - [x] In checkout, typing a quantity changes the line and the totals update.
 - [x] The − and + buttons do the same. The built-in stepper of `s-number-field` did not, so the extension draws its own.
-- [ ] Kit lines show no stepper, and a business buyer can go over 6.
+- [x] Kit lines show no stepper, and a business buyer can go over 6.
 - [x] Access scopes: none added.
 - [x] `npm run typecheck`, `npm run lint` and `npm test` pass.

@@ -28,7 +28,7 @@ Both pages expose server-side integrations. Exports starts and polls bulk jobs a
 
 - [x] Exports retains its running/pending action guards, error banner and empty state.
 - [x] All job columns, status/error codes, counts and full/partial/expired result states remain visible.
-- [ ] Download uses the existing authenticated fetch, not a plain URL link; busy buttons cannot be activated twice. Existing fetch retained by source review; live download/busy interaction still pending.
+- [x] Download uses the existing authenticated fetch, not a plain URL link; busy buttons cannot be activated twice. Checked by hand, 2026-12-07.
 - [x] CRM retains connection status, sync availability, summary, result feedback and failure records with UTC dates.
 - [x] Tables have column headers and a keyboard-focusable horizontal scroll area at 390 px.
 - [x] Native markup is styled under `.et`, with readable copy, visible keyboard focus and reduced motion.

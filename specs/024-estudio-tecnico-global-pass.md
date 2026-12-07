@@ -48,9 +48,9 @@ preview/apply flow, GraphQL and integrations stay untouched.
 
 ## Acceptance criteria
 
-- [ ] Bulk fix keeps its three-step flow (template download, drop zone, review, results),
+- [x] Bulk fix keeps its three-step flow (template download, drop zone, review, results),
   authenticated CSV fetches, disabled/busy states, polling and post-fix audit redirect.
-  Markup migrated; live drop-zone/upload/apply interaction still pending in dev preview.
+  Checked by hand, 2026-12-07.
 - [x] `s-drop-zone`, `s-page` and breadcrumb link unchanged in behavior; preview and apply
   submit the same intents.
 - [x] Stylesheet tokens match the current artifact set (light theme); divergences are
