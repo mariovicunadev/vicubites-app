@@ -2,6 +2,7 @@ import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "re
 import { useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
+import { CountryOffersSection } from "../components/CountryOffersSection";
 import { AdminApiError } from "../lib/admin/errors";
 import { loadBundles, saveStarterKit, type BundlesView } from "../lib/bundles/bundles.server";
 import type { RuleView } from "../lib/checkout-rules/overview";
@@ -13,15 +14,25 @@ import {
   validateOrderLimitForm,
   validateRefillRewardForm,
 } from "../lib/checkout-rules/settings";
+import {
+  addCountryOffer,
+  loadCountryOffers,
+  removeCountryOffer,
+  setCountryOfferActive,
+} from "../lib/country-offers/offers.server";
 import { authenticate } from "../shopify.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin } = await authenticate.admin(request);
   try {
-    const [rules, bundles] = await Promise.all([loadCheckoutRules(admin.graphql), loadBundles(admin.graphql)]);
-    return { error: null, rules, bundles };
+    const [rules, bundles, offers] = await Promise.all([
+      loadCheckoutRules(admin.graphql),
+      loadBundles(admin.graphql),
+      loadCountryOffers(admin.graphql),
+    ]);
+    return { error: null, rules, bundles, offers };
   } catch (error) {
-    if (error instanceof AdminApiError) return { error: error.message, rules: null, bundles: null };
+    if (error instanceof AdminApiError) return { error: error.message, rules: null, bundles: null, offers: null };
     throw error;
   }
 };
@@ -42,6 +53,16 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<ActionRes
       return problems
         ? { saved: false, error: null, fieldErrors: {}, problems }
         : { saved: true, error: null, fieldErrors: {} };
+    }
+    if (intent === "offer-add") {
+      const fieldErrors = await addCountryOffer(admin.graphql, form);
+      return { saved: !fieldErrors, error: null, fieldErrors: fieldErrors ?? {} };
+    }
+    if (intent === "offer-on" || intent === "offer-off" || intent === "offer-remove") {
+      const country = String(form.get("country") ?? "");
+      if (intent === "offer-remove") await removeCountryOffer(admin.graphql, country);
+      else await setCountryOfferActive(admin.graphql, country, intent === "offer-on");
+      return { saved: true, error: null, fieldErrors: {} };
     }
     const rules = await loadCheckoutRules(admin.graphql);
     if (intent === "refill-reward") {
@@ -204,11 +225,11 @@ function BundlesSection({ bundles }: { bundles: BundlesView }) {
 }
 
 export default function CheckoutRules() {
-  const { rules, bundles, error } = useLoaderData<typeof loader>();
+  const { rules, bundles, offers, error } = useLoaderData<typeof loader>();
   const rewardFetcher = useFetcher<typeof action>();
   const limitFetcher = useFetcher<typeof action>();
 
-  if (!rules || !bundles) {
+  if (!rules || !bundles || !offers) {
     return (
       <s-page heading="Checkout rules">
         <div className="et-banner" role="alert">
@@ -313,6 +334,8 @@ export default function CheckoutRules() {
       </section>
 
       <BundlesSection bundles={bundles} />
+
+      <CountryOffersSection {...offers} />
     </s-page>
   );
 }

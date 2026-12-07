@@ -14,6 +14,9 @@ vi.mock("./lib/checkout-rules/rules.server", () => ({
   loadCheckoutRules: vi.fn(), saveOrderLimit: vi.fn(), saveRefillReward: vi.fn(),
 }));
 vi.mock("./lib/bundles/bundles.server", () => ({ loadBundles: vi.fn(), saveStarterKit: vi.fn() }));
+vi.mock("./lib/country-offers/offers.server", () => ({
+  addCountryOffer: vi.fn(), loadCountryOffers: vi.fn(), removeCountryOffer: vi.fn(), setCountryOfferActive: vi.fn(),
+}));
 vi.mock("react-router", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-router")>(),
   useLoaderData: () => state.loader,
@@ -43,6 +46,7 @@ function fixtures() {
       functionReady: true, eligibleForBundles: true, transformId: "test-transform", outdated: false,
       build: { ok: true, picker: { recipes: [{ label: "Test dry food" }], treats: [{ label: "Test treats" }] } },
     },
+    offers: { offers: [] as Array<Record<string, unknown>>, countries: ["US", "VE"] },
   };
 }
 
@@ -132,8 +136,26 @@ describe("Checkout rules presentation", () => {
     saveFixture("missing", html);
   });
 
+  it("lists the country offers with their state and only offers free countries", () => {
+    const data = fixtures();
+    const offer = { country: "VE", code: "SHIPVE", discountId: "test-discount", active: true, discountStatus: "ACTIVE" };
+    state.loader = { ...data, offers: { ...data.offers, offers: [offer] } };
+    const html = render();
+    expect(html).toContain("<td>Venezuela</td>");
+    expect(html).toContain('aria-label="Turn off the offer for Venezuela"');
+    expect(html).toContain('<option value="US">');
+    expect(html).not.toContain('<option value="VE">');
+
+    state.loader = { ...data, offers: { ...data.offers, offers: [{ ...offer, discountStatus: "EXPIRED" }] } };
+    expect(render()).toContain("Code is off in Discounts");
+    state.loader = { ...data, offers: { ...data.offers, offers: [{ ...offer, discountStatus: null }] } };
+    const deleted = render();
+    expect(deleted).toContain("Code was deleted");
+    expect(deleted).not.toContain("Turn on");
+  });
+
   it("renders a load failure without forms", () => {
-    state.loader = { error: "Test load failed.", rules: null, bundles: null };
+    state.loader = { error: "Test load failed.", rules: null, bundles: null, offers: null };
     const html = render();
     expect(html).toContain('role="alert"');
     expect(html).toContain("Test load failed.");

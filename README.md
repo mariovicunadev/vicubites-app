@@ -229,6 +229,12 @@ the order limit built with `flatMap` and a `Map` cost 9.1 M at 200 lines.
 Both Functions have unit tests that call them with typed input fixtures, and a contract test
 checks that every value the admin page saves is accepted by the Function that reads it.
 
+**Free shipping by country.** The same page keeps a list of free shipping offers, one per country.
+Adding one creates a native discount code, so Shopify checks the country and the one use per customer
+and no Function is needed. The list lives in the `$app:country-offers` shop metafield. The
+`extensions/checkout-country-offer` block reads it and shows a button that adds the code when the
+order ships to one of those countries.
+
 ## Starter kit bundles (native vs. Cart Transform)
 
 Two starter kits for new retail customers, each built on a different Shopify bundle model, so the
