@@ -1,0 +1,7 @@
+{
+  "heading": "Free shipping to {{country}}",
+  "body": "One use per customer. Works together with WELCOME10.",
+  "claim": "Get free shipping",
+  "claimed": "Free shipping to {{country}} is applied.",
+  "failed": "The offer could not be applied. Each customer can use it once."
+}

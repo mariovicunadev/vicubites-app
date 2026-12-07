@@ -1,0 +1,7 @@
+{
+  "heading": "Envío gratis a {{country}}",
+  "body": "Un uso por cliente. Se puede combinar con WELCOME10.",
+  "claim": "Quiero envío gratis",
+  "claimed": "Envío gratis a {{country}} aplicado.",
+  "failed": "No se pudo aplicar la oferta. Cada cliente puede usarla una vez."
+}
