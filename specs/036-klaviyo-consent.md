@@ -37,10 +37,10 @@ Shopify: none added (`write_customers` includes reading). Klaviyo private key: `
 ## Acceptance criteria
 
 - [ ] A new email in the newsletter form ends as "Subscribed" in Klaviyo, with source "Shopify".
-- [ ] A checkout with the box ticked does too, for a new customer.
-- [ ] A checkout with the box unticked does not subscribe the profile.
-- [ ] Unsubscribing the customer in Shopify shows as unsubscribed in Klaviyo.
-- [ ] Without `KLAVIYO_PRIVATE_KEY` the webhook answers 200 and sends nothing.
+- [x] A checkout with the box ticked does too, for a new customer.
+- [x] A checkout with the box unticked does not subscribe the profile.
+- [x] Unsubscribing the customer in Shopify shows as unsubscribed in Klaviyo.
+- [x] Without `KLAVIYO_PRIVATE_KEY` the webhook answers 200 and sends nothing.
 - [x] `npm run typecheck`, `npm run lint`, `npm test` and the build pass.
 
 ## References
