@@ -1,0 +1,30 @@
+api_version = "2026-10"
+
+[[extensions]]
+name = "Country offer"
+handle = "checkout-country-offer"
+uid = "d0f276ec-58a2-49a3-ab0f-618249bc1b1860b3db15"
+type = "ui_extension"
+
+# Dynamic target: the merchant places the block in the checkout editor.
+[[extensions.targeting]]
+module = "./src/Checkout.tsx"
+target = "purchase.checkout.block.render"
+
+[extensions.capabilities]
+api_access = false
+network_access = false
+
+# The discount itself holds the rules. These only decide when the offer shows.
+[extensions.settings]
+[[extensions.settings.fields]]
+key = "country"
+type = "single_line_text_field"
+name = "Country code"
+description = "Two letters, the same country as the discount. VE when empty."
+
+[[extensions.settings.fields]]
+key = "code"
+type = "single_line_text_field"
+name = "Free shipping code"
+description = "An active free shipping discount code. ENVIOVE when empty."
