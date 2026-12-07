@@ -312,6 +312,13 @@ export type HubspotCompanyOfContactQueryVariables = AdminTypes.Exact<{
 
 export type HubspotCompanyOfContactQuery = { companyContact?: AdminTypes.Maybe<{ company: Pick<AdminTypes.Company, 'id'> }> };
 
+export type CustomerEmailConsentQueryVariables = AdminTypes.Exact<{
+  id: AdminTypes.Scalars['ID']['input'];
+}>;
+
+
+export type CustomerEmailConsentQuery = { customer?: AdminTypes.Maybe<{ defaultEmailAddress?: AdminTypes.Maybe<Pick<AdminTypes.CustomerEmailAddress, 'emailAddress' | 'marketingState' | 'marketingUpdatedAt'>> }> };
+
 export type RefillCustomerDefinitionsQueryVariables = AdminTypes.Exact<{ [key: string]: never; }>;
 
 
@@ -395,6 +402,7 @@ interface GeneratedQueryTypes {
   "#graphql\n  query hubspotCompanies($after: String) {\n    companies(first: 50, after: $after) {\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n      nodes {\n        id\n        name\n        contacts(first: 50) {\n          nodes {\n            id\n            customer {\n              defaultEmailAddress {\n                emailAddress\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n": {return: HubspotCompaniesQuery, variables: HubspotCompaniesQueryVariables},
   "#graphql\n  query hubspotCompany($id: ID!) {\n    company(id: $id) {\n      id\n      name\n      contacts(first: 50) {\n        nodes {\n          id\n          customer {\n            defaultEmailAddress {\n              emailAddress\n            }\n          }\n        }\n      }\n    }\n  }\n": {return: HubspotCompanyQuery, variables: HubspotCompanyQueryVariables},
   "#graphql\n  query hubspotCompanyOfContact($id: ID!) {\n    companyContact(id: $id) {\n      company {\n        id\n      }\n    }\n  }\n": {return: HubspotCompanyOfContactQuery, variables: HubspotCompanyOfContactQueryVariables},
+  "#graphql\n  query customerEmailConsent($id: ID!) {\n    customer(id: $id) {\n      defaultEmailAddress {\n        emailAddress\n        marketingState\n        marketingUpdatedAt\n      }\n    }\n  }\n": {return: CustomerEmailConsentQuery, variables: CustomerEmailConsentQueryVariables},
   "#graphql\n  query refillCustomerDefinitions {\n    metafieldDefinitions(first: 50, ownerType: CUSTOMER, namespace: \"$app\") {\n      nodes {\n        key\n        type {\n          name\n        }\n      }\n    }\n  }\n": {return: RefillCustomerDefinitionsQuery, variables: RefillCustomerDefinitionsQueryVariables},
   "#graphql\n  query refillPixel {\n    webPixel {\n      id\n      settings\n    }\n  }\n": {return: RefillPixelQuery, variables: RefillPixelQueryVariables},
   "#graphql\n  query refillReminderEmails($ids: [ID!]!) {\n    nodes(ids: $ids) {\n      ... on Customer {\n        id\n        defaultEmailAddress {\n          emailAddress\n        }\n      }\n    }\n  }\n": {return: RefillReminderEmailsQuery, variables: RefillReminderEmailsQueryVariables},
