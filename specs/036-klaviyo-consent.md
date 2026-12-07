@@ -27,6 +27,7 @@ A shopper who agrees to marketing emails in Shopify (checkout, newsletter form, 
 - `customers/create` is included because a new customer can arrive already subscribed. Sending the same consent twice is harmless.
 - Orders don't trigger a sync. Klaviyo's subscribe call lifts an earlier unsubscribe, so repeating an old "yes" could re-subscribe someone who left from a Klaviyo email. For the same reason, consent older than 24 hours is not sent; Shopify retries a webhook for 4 hours.
 - Subscriptions use `historical_import` with Shopify's consent date. The shopper already agreed, so Klaviyo sends no confirmation email. "Added to list" flows don't run.
+- Klaviyo rejects a consent date that is only seconds old, and documents no minimum age. A date newer than 10 minutes is sent as 10 minutes ago, so Klaviyo can show the consent up to 10 minutes early. Shopify keeps the exact time.
 - A network error, 429 or 5xx from Klaviyo answers 500 so Shopify retries. Other errors are logged: a retry would fail the same way.
 - The email address is read at send time, never stored or logged.
 
