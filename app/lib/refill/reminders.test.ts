@@ -34,7 +34,7 @@ describe("sendDueReminders", () => {
     db.refillReminder.upsert.mockResolvedValue({});
     db.refillPreference.findMany.mockResolvedValue([]);
     adminGraphql.mockResolvedValue({
-      nodes: [{ id: forecast.customerId, defaultEmailAddress: { emailAddress: "a@example.com" } }],
+      nodes: [{ id: forecast.customerId, defaultEmailAddress: { emailAddress: "a@example.com", marketingState: "SUBSCRIBED" } }],
     });
   });
   afterEach(() => {
@@ -46,7 +46,7 @@ describe("sendDueReminders", () => {
     vi.stubEnv("KLAVIYO_PRIVATE_KEY", "");
     const runs = await sendDueReminders(graphql, forecast.shop, { now });
     expect(runs.KLAVIYO).toBeNull();
-    expect(runs.FLOW).toEqual({ sent: 1, alreadySent: 0, optedOut: 0, noEmail: 0, failed: 0 });
+    expect(runs.FLOW).toEqual({ sent: 1, alreadySent: 0, optedOut: 0, noEmail: 0, notSubscribed: 0, failed: 0 });
     expect(fireRefillDue).toHaveBeenCalledWith(graphql, expect.objectContaining({ customerId: forecast.customerId, daysLeft: 6 }));
     expect(createKlaviyoEvent).not.toHaveBeenCalled();
   });
@@ -55,8 +55,8 @@ describe("sendDueReminders", () => {
     vi.stubEnv("KLAVIYO_PRIVATE_KEY", "test-key");
     fireRefillDue.mockRejectedValueOnce(new Error("Flow down"));
     const runs = await sendDueReminders(graphql, forecast.shop, { now });
-    expect(runs.FLOW).toEqual({ sent: 0, alreadySent: 0, optedOut: 0, noEmail: 0, failed: 1 });
-    expect(runs.KLAVIYO).toEqual({ sent: 1, alreadySent: 0, optedOut: 0, noEmail: 0, failed: 0 });
+    expect(runs.FLOW).toEqual({ sent: 0, alreadySent: 0, optedOut: 0, noEmail: 0, notSubscribed: 0, failed: 1 });
+    expect(runs.KLAVIYO).toEqual({ sent: 1, alreadySent: 0, optedOut: 0, noEmail: 0, notSubscribed: 0, failed: 0 });
     const statuses = db.refillReminder.upsert.mock.calls.map(([args]) => [args.create.channel, args.create.status]);
     expect(statuses).toEqual([
       ["KLAVIYO", "SENT"],
@@ -68,16 +68,16 @@ describe("sendDueReminders", () => {
     vi.stubEnv("KLAVIYO_PRIVATE_KEY", "test-key");
     createKlaviyoEvent.mockRejectedValueOnce(new Error("Klaviyo down"));
     const runs = await sendDueReminders(graphql, forecast.shop, { now });
-    expect(runs.KLAVIYO).toEqual({ sent: 0, alreadySent: 0, optedOut: 0, noEmail: 0, failed: 1 });
-    expect(runs.FLOW).toEqual({ sent: 1, alreadySent: 0, optedOut: 0, noEmail: 0, failed: 0 });
+    expect(runs.KLAVIYO).toEqual({ sent: 0, alreadySent: 0, optedOut: 0, noEmail: 0, notSubscribed: 0, failed: 1 });
+    expect(runs.FLOW).toEqual({ sent: 1, alreadySent: 0, optedOut: 0, noEmail: 0, notSubscribed: 0, failed: 0 });
   });
 
   it("skips what each channel already sent", async () => {
     vi.stubEnv("KLAVIYO_PRIVATE_KEY", "test-key");
     db.refillReminder.findMany.mockResolvedValue([{ ...forecast, channel: "FLOW" }]);
     const runs = await sendDueReminders(graphql, forecast.shop, { now });
-    expect(runs.FLOW).toEqual({ sent: 0, alreadySent: 1, optedOut: 0, noEmail: 0, failed: 0 });
-    expect(runs.KLAVIYO).toEqual({ sent: 1, alreadySent: 0, optedOut: 0, noEmail: 0, failed: 0 });
+    expect(runs.FLOW).toEqual({ sent: 0, alreadySent: 1, optedOut: 0, noEmail: 0, notSubscribed: 0, failed: 0 });
+    expect(runs.KLAVIYO).toEqual({ sent: 1, alreadySent: 0, optedOut: 0, noEmail: 0, notSubscribed: 0, failed: 0 });
     expect(fireRefillDue).not.toHaveBeenCalled();
   });
 
@@ -85,8 +85,8 @@ describe("sendDueReminders", () => {
     vi.stubEnv("KLAVIYO_PRIVATE_KEY", "test-key");
     db.refillPreference.findMany.mockResolvedValue([{ customerId: forecast.customerId }]);
     const runs = await sendDueReminders(graphql, forecast.shop, { now });
-    expect(runs.KLAVIYO).toEqual({ sent: 0, alreadySent: 0, optedOut: 1, noEmail: 0, failed: 0 });
-    expect(runs.FLOW).toEqual({ sent: 0, alreadySent: 0, optedOut: 1, noEmail: 0, failed: 0 });
+    expect(runs.KLAVIYO).toEqual({ sent: 0, alreadySent: 0, optedOut: 1, noEmail: 0, notSubscribed: 0, failed: 0 });
+    expect(runs.FLOW).toEqual({ sent: 0, alreadySent: 0, optedOut: 1, noEmail: 0, notSubscribed: 0, failed: 0 });
     expect(db.refillPreference.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ reminders: false }) }),
     );
@@ -103,17 +103,27 @@ describe("sendDueReminders", () => {
     db.refillPreference.findMany.mockResolvedValue([{ customerId: other.customerId }]);
     db.refillReminder.findMany.mockResolvedValue([{ ...third, channel: "FLOW" }]);
     const runs = await sendDueReminders(graphql, forecast.shop, { now });
-    expect(runs.FLOW).toEqual({ sent: 1, alreadySent: 1, optedOut: 1, noEmail: 0, failed: 0 });
+    expect(runs.FLOW).toEqual({ sent: 1, alreadySent: 1, optedOut: 1, noEmail: 0, notSubscribed: 0, failed: 0 });
   });
 
-  it("counts a customer without email as noEmail, writes no Klaviyo row and still fires Flow", async () => {
+  it("counts a customer without email as noEmail, and sends nothing", async () => {
     vi.stubEnv("KLAVIYO_PRIVATE_KEY", "test-key");
     adminGraphql.mockResolvedValue({ nodes: [{ id: forecast.customerId, defaultEmailAddress: null }] });
     const runs = await sendDueReminders(graphql, forecast.shop, { now });
-    expect(runs.KLAVIYO).toEqual({ sent: 0, alreadySent: 0, optedOut: 0, noEmail: 1, failed: 0 });
-    expect(runs.FLOW?.sent).toBe(1);
+    expect(runs.KLAVIYO).toEqual({ sent: 0, alreadySent: 0, optedOut: 0, noEmail: 1, notSubscribed: 0, failed: 0 });
+    expect(runs.FLOW?.notSubscribed).toBe(1);
+    expect(db.refillReminder.upsert).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "test-key"])("sends nothing to a customer who isn't subscribed (Klaviyo key: '%s')", async (key) => {
+    vi.stubEnv("KLAVIYO_PRIVATE_KEY", key);
+    adminGraphql.mockResolvedValue({
+      nodes: [{ id: forecast.customerId, defaultEmailAddress: { emailAddress: "a@example.com", marketingState: "UNSUBSCRIBED" } }],
+    });
+    const runs = await sendDueReminders(graphql, forecast.shop, { now, force: true });
+    expect(runs.FLOW?.notSubscribed).toBe(1);
+    expect(fireRefillDue).not.toHaveBeenCalled();
     expect(createKlaviyoEvent).not.toHaveBeenCalled();
-    expect(db.refillReminder.upsert.mock.calls.map(([a]) => a.create.channel)).toEqual(["FLOW"]);
   });
 
   it("uses the original unique_id normally and a resend one when forced", async () => {
@@ -151,6 +161,9 @@ describe("sendOneReminder", () => {
   beforeEach(() => {
     vi.stubEnv("KLAVIYO_PRIVATE_KEY", "");
     db.refillForecast.findFirst.mockResolvedValue(forecast);
+    adminGraphql.mockResolvedValue({
+      nodes: [{ id: forecast.customerId, defaultEmailAddress: { emailAddress: "a@example.com", marketingState: "SUBSCRIBED" } }],
+    });
     db.refillForecast.findMany.mockResolvedValue([forecast]);
     db.refillReminder.findMany.mockResolvedValue([]);
     db.refillReminder.upsert.mockResolvedValue({});
@@ -207,7 +220,7 @@ describe("previewReminders", () => {
     db.refillReminder.findMany.mockResolvedValue([]);
     db.refillPreference.findMany.mockResolvedValue([]);
     adminGraphql.mockResolvedValue({
-      nodes: [{ id: forecast.customerId, defaultEmailAddress: { emailAddress: "a@example.com" } }],
+      nodes: [{ id: forecast.customerId, defaultEmailAddress: { emailAddress: "a@example.com", marketingState: "SUBSCRIBED" } }],
     });
   });
   afterEach(() => {

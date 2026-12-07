@@ -4,9 +4,18 @@ import prisma from "../../db.server";
 import { adminGraphql } from "../admin/graphql.server";
 import { assertNoUserErrors } from "../admin/errors";
 import { REFILL_METAFIELDS_SET } from "./metafields";
-import type { OrderData } from "./orders";
+import { purchasesFromOrder, type OrderData } from "./orders";
 
 type AdminGraphql = AdminApiContext["graphql"];
+
+/**
+ * Ticking the email box with dry food in the order asks for refill reminders. Leaving it
+ * unticked says nothing. Earlier checkouts had a reminder-only box, on or off.
+ */
+export function reminderPreference(order: OrderData): boolean | null {
+  if (order.emailConsent && purchasesFromOrder(order).length > 0) return true;
+  return order.refillReminders;
+}
 
 /**
  * Stores the reminder choice an order carries (set by the buyer in checkout)
@@ -15,7 +24,8 @@ type AdminGraphql = AdminApiContext["graphql"];
  * webhook for an older order changes nothing. Returns whether it was stored.
  */
 export async function recordPreference(graphql: AdminGraphql, shop: string, order: OrderData): Promise<boolean> {
-  const { customerId, refillReminders: reminders } = order;
+  const { customerId } = order;
+  const reminders = reminderPreference(order);
   if (!customerId || reminders === null) return false;
 
   const decidedAt = new Date(order.processedAt);

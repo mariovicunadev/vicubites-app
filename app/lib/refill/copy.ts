@@ -44,7 +44,7 @@ export function formatNumber(locale: RefillLocale, value: number): string {
 export type SendErrorCode = "invalid_customer" | "invalid_species" | "not_due";
 
 export type ChannelKey = "KLAVIYO" | "FLOW";
-export type OutcomeKey = "send" | "already_sent" | "opted_out" | "no_email" | "channel_off" | "not_due";
+export type OutcomeKey = "send" | "already_sent" | "opted_out" | "no_email" | "not_subscribed" | "channel_off" | "not_due";
 
 /** Counters of one channel in a run (same shape as `ReminderRun`). */
 export interface RunCounts {
@@ -52,6 +52,7 @@ export interface RunCounts {
   alreadySent: number;
   optedOut: number;
   noEmail: number;
+  notSubscribed: number;
   failed: number;
 }
 
@@ -243,6 +244,7 @@ const en: RefillCopy = {
     already_sent: "Already sent",
     opted_out: "opted out",
     no_email: "no email address",
+    not_subscribed: "not on the email list",
     channel_off: "channel not connected",
     not_due: "Not due",
   },
@@ -261,6 +263,7 @@ const en: RefillCopy = {
         alreadySent: `${channel}: already sent for this run-out date.`,
         optedOut: `${channel}: not sent, the customer turned reminders off.`,
         noEmail: `${channel}: not sent, the customer has no email address.`,
+        notSubscribed: `${channel}: not sent, the customer isn't on the email list.`,
         failed: `${channel}: failed. Try again later.`,
       })[problem],
   },
@@ -304,6 +307,7 @@ const en: RefillCopy = {
         [c.alreadySent, "already sent"],
         [c.optedOut, "turned reminders off"],
         [c.noEmail, "without email"],
+        [c.notSubscribed, "not on the email list"],
         [c.failed, "failed"],
       ], "nothing to send"),
     channelSummary: (channel, sent, failed, lastRun) =>
@@ -321,7 +325,7 @@ const en: RefillCopy = {
     oncePerRunOut: "Each channel sends once per customer, pet and run-out date. Resend sends it again on purpose.",
     noSchedule: "There is no daily schedule yet: nothing is sent unless one of the cases above happens.",
     optedOutRule:
-      "Refill Radar sends no reminder for customers who turned reminders off, also from the button on a row.",
+      "Reminders go only to customers on the email list. Refill Radar sends no reminder for customers who turned reminders off, also from the button on a row.",
     perRowRule: "The Send button on a row appears only for customers due within 14 days.",
     klaviyoFlowNote:
       "Klaviyo's flow settings (such as re-entry rules or smart sending) decide whether an email follows the event.",
@@ -412,6 +416,7 @@ const es: RefillCopy = {
     already_sent: "Ya enviado",
     opted_out: "sin recordatorios",
     no_email: "sin correo electrónico",
+    not_subscribed: "fuera de la lista de email",
     channel_off: "canal no conectado",
     not_due: "No vence",
   },
@@ -430,6 +435,7 @@ const es: RefillCopy = {
         alreadySent: `${channel}: ya se envió para esta fecha de agotamiento.`,
         optedOut: `${channel}: no se envió, el cliente desactivó los recordatorios.`,
         noEmail: `${channel}: no se envió, el cliente no tiene correo.`,
+        notSubscribed: `${channel}: no se envió, el cliente no está en la lista de email.`,
         failed: `${channel}: falló. Inténtalo de nuevo más tarde.`,
       })[problem],
   },
@@ -473,6 +479,7 @@ const es: RefillCopy = {
         [c.alreadySent, "ya enviados"],
         [c.optedOut, "sin recordatorios"],
         [c.noEmail, "sin correo"],
+        [c.notSubscribed, "fuera de la lista de email"],
         [c.failed, "fallidos"],
       ], "nada que enviar"),
     channelSummary: (channel, sent, failed, lastRun) =>
@@ -491,7 +498,7 @@ const es: RefillCopy = {
       "Cada canal envía una vez por cliente, mascota y fecha de fin del pienso. Reenviar lo envía de nuevo a propósito.",
     noSchedule: "Todavía no hay una programación diaria: no se envía nada salvo que ocurra uno de los casos anteriores.",
     optedOutRule:
-      "Refill Radar no envía ningún recordatorio a los clientes que desactivaron los recordatorios, tampoco desde el botón de una fila.",
+      "Los recordatorios van solo a clientes en la lista de email. Refill Radar no envía ninguno a los clientes que los desactivaron, tampoco desde el botón de una fila.",
     perRowRule: "El botón Enviar de una fila aparece solo para clientes que vencen en 14 días o menos.",
     klaviyoFlowNote:
       "La configuración del flow de Klaviyo (como las reglas de reentrada o el envío inteligente) decide si tras el evento sale un correo.",

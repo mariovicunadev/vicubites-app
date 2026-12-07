@@ -22,6 +22,6 @@
     "other": "Last order on {{date}}, about {{count}} days of food"
   },
   "reorder": "Reorder the same bag",
-  "remindersOn": "Refill reminders are on. You can turn them off at your next checkout.",
-  "remindersOff": "Refill reminders are off. You can turn them back on at your next checkout."
+  "remindersOn": "Refill alerts are on. To stop them, unsubscribe from any of our emails.",
+  "remindersOff": "Refill alerts are off. Tick the email box at your next checkout to get them."
 }

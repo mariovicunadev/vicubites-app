@@ -59,9 +59,15 @@ describe("toCards", () => {
 });
 
 describe("remindersOn", () => {
-  it("is on unless the customer turned it off", () => {
-    expect(remindersOn(undefined)).toBe(true);
-    expect(remindersOn("true")).toBe(true);
-    expect(remindersOn("false")).toBe(false);
+  it("is on for subscribers who didn't turn it off", () => {
+    expect(remindersOn("SUBSCRIBED", undefined)).toBe(true);
+    expect(remindersOn("SUBSCRIBED", "true")).toBe(true);
+    expect(remindersOn("SUBSCRIBED", "false")).toBe(false);
+  });
+
+  it("is off without a subscription", () => {
+    expect(remindersOn("UNSUBSCRIBED", "true")).toBe(false);
+    expect(remindersOn("NOT_SUBSCRIBED", undefined)).toBe(false);
+    expect(remindersOn(undefined, undefined)).toBe(false);
   });
 });

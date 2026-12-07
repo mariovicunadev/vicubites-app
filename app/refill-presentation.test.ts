@@ -118,7 +118,7 @@ describe("Refill Radar presentation", () => {
 
   it("after a send shows only what did not go out, never the raw counters", () => {
     load("en");
-    const run = { sent: 0, alreadySent: 0, optedOut: 0, noEmail: 0, failed: 0 };
+    const run = { sent: 0, alreadySent: 0, optedOut: 0, noEmail: 0, notSubscribed: 0, failed: 0 };
     state.fetcher = { data: { error: null, runs: { KLAVIYO: { ...run, noEmail: 1 }, FLOW: { ...run, sent: 1 } } } };
     const html = renderToStaticMarkup(createElement(RefillRadar));
     expect(html).toContain("Klaviyo: not sent, the customer has no email address.");
@@ -128,7 +128,7 @@ describe("Refill Radar presentation", () => {
 
   it("announces a clean send without visible counters", () => {
     load("en");
-    const run = { sent: 1, alreadySent: 0, optedOut: 0, noEmail: 0, failed: 0 };
+    const run = { sent: 1, alreadySent: 0, optedOut: 0, noEmail: 0, notSubscribed: 0, failed: 0 };
     state.fetcher = { data: { error: null, runs: { KLAVIYO: run, FLOW: run } } };
     const html = renderToStaticMarkup(createElement(RefillRadar));
     expect(html).toContain('class="visually-hidden">Reminder sent.</p>');

@@ -62,12 +62,20 @@ access.admin = "merchant_read"
 [customer.metafields.app.refill_reminders]
 type = "boolean"
 name = "Refill reminders"
-description = "The customer's latest refill reminder choice from checkout; unset means on (Refill Radar)."
+description = "Refill reminder choice: false if the customer turned them off. Sent only to email subscribers (Refill Radar)."
 access.admin = "merchant_read"
 access.customer_account = "read"
 
 # Set in checkout as a cart metafield by the Refill Radar block and copied to
 # the order when it's placed; the orders/create webhook reads it.
+[order.metafields.app.email_consent]
+type = "boolean"
+name = "Email consent"
+description = "Whether the buyer ticked the email box in checkout."
+access.admin = "merchant_read"
+capabilities.cart_to_order_copyable = true
+
+# Earlier orders only: checkout no longer writes it.
 [order.metafields.app.refill_reminders]
 type = "boolean"
 name = "Refill reminders"

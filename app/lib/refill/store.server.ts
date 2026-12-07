@@ -37,6 +37,9 @@ const REFILL_ORDER_QUERY = `#graphql
       purchasingEntity {
         __typename
       }
+      emailConsent: metafield(namespace: "$app", key: "email_consent") {
+        value
+      }
       refillReminders: metafield(namespace: "$app", key: "refill_reminders") {
         value
       }

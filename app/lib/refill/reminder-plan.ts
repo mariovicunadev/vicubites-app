@@ -7,10 +7,11 @@ import { reminderKey, REMINDER_CHANNELS, type ReminderChannel, type ReminderTarg
  * - `already_sent`: the channel delivered it for this run-out date;
  * - `opted_out`: the customer turned reminders off in checkout;
  * - `no_email`: Klaviyo needs an address and the customer has none;
+ * - `not_subscribed`: the customer doesn't get the store's emails;
  * - `channel_off`: the channel isn't connected;
  * - `not_due`: the run-out date is beyond the due-soon window.
  */
-export type ReminderOutcome = "send" | "already_sent" | "opted_out" | "no_email" | "channel_off" | "not_due";
+export type ReminderOutcome = "send" | "already_sent" | "opted_out" | "no_email" | "not_subscribed" | "channel_off" | "not_due";
 
 export interface PlannedReminder extends ReminderTarget {
   daysLeft: number;
@@ -25,11 +26,13 @@ export interface PlanInput {
   optedOut: ReadonlySet<string>;
   /** Customers known to have an email address. Only IDs: addresses never reach the plan. */
   withEmail: ReadonlySet<string>;
+  /** Customers subscribed to email marketing in Shopify. */
+  subscribed: ReadonlySet<string>;
   /** Channels that are connected. */
   channels: readonly ReminderChannel[];
   /** `YYYY-MM-DD`, UTC. */
   today: string;
-  /** Resend what a channel already delivered. Never bypasses an opt-out, a missing email or a disconnected channel. */
+  /** Resend what a channel already delivered. Never bypasses an opt-out, a missing email or subscription, or a disconnected channel. */
   force?: boolean;
 }
 
@@ -37,7 +40,7 @@ export interface PlanInput {
  * One entry per forecast and channel, deciding what a run would do. Pure: the
  * caller gathers the inputs and executes the `send` entries.
  */
-export function planReminders({ forecasts, sent, optedOut, withEmail, channels, today, force = false }: PlanInput): PlannedReminder[] {
+export function planReminders({ forecasts, sent, optedOut, withEmail, subscribed, channels, today, force = false }: PlanInput): PlannedReminder[] {
   const delivered = new Set(sent.map((reminder) => `${reminder.channel}|${reminderKey(reminder)}`));
   const plan: PlannedReminder[] = [];
   for (const forecast of forecasts) {
@@ -60,6 +63,7 @@ export function planReminders({ forecasts, sent, optedOut, withEmail, channels, 
     if (!channels.includes(channel)) return "channel_off";
     if (!force && delivered.has(`${channel}|${reminderKey(forecast)}`)) return "already_sent";
     if (channel === "KLAVIYO" && !withEmail.has(forecast.customerId)) return "no_email";
+    if (!subscribed.has(forecast.customerId)) return "not_subscribed";
     return "send";
   }
 }
@@ -72,6 +76,7 @@ export interface ReminderRun {
   optedOut: number;
   /** Klaviyo only: the customer has no email address. */
   noEmail: number;
+  notSubscribed: number;
   failed: number;
 }
 
@@ -79,7 +84,7 @@ export interface ReminderRun {
 export type ReminderRuns = Record<ReminderChannel, ReminderRun | null>;
 
 export function emptyRun(): ReminderRun {
-  return { sent: 0, alreadySent: 0, optedOut: 0, noEmail: 0, failed: 0 };
+  return { sent: 0, alreadySent: 0, optedOut: 0, noEmail: 0, notSubscribed: 0, failed: 0 };
 }
 
 /** The skip counters of a plan; `sent` and `failed` start at zero and are filled while sending. */
@@ -94,6 +99,7 @@ export function countRun(plan: readonly PlannedReminder[], channels: readonly Re
     if (outcome === "already_sent") run.alreadySent++;
     else if (outcome === "opted_out") run.optedOut++;
     else if (outcome === "no_email") run.noEmail++;
+    else if (outcome === "not_subscribed") run.notSubscribed++;
   }
   return runs;
 }

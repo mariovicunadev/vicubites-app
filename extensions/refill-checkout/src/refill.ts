@@ -7,8 +7,11 @@
  * in the app keeps the two in sync.
  */
 
-/** Cart and customer metafield the block reads and writes; copied to the order. */
-export const REMINDERS_KEY = "refill_reminders";
+/** Cart metafield with the email checkbox; copied to the order. */
+export const CONSENT_KEY = "email_consent";
+
+/** Customer metafield: `false` for customers who turned refill reminders off. */
+const REMINDERS_KEY = "refill_reminders";
 
 export interface CheckoutLine {
   productId: string;
@@ -74,21 +77,41 @@ export function hasDryFood(lines: readonly CheckoutLine[], metafields: readonly 
   return lines.some((line) => isDryFoodLine(line, metafields));
 }
 
-function reminderValue(metafields: readonly AppMetafieldEntry[], targetType: string): boolean | null {
+function appValue(metafields: readonly AppMetafieldEntry[], targetType: string, key: string): string | null {
   const entry = metafields.find(
-    ({ target, metafield }) =>
-      target.type === targetType && metafield.namespace === "$app" && metafield.key === REMINDERS_KEY,
+    ({ target, metafield }) => target.type === targetType && metafield.namespace === "$app" && metafield.key === key,
   );
-  if (!entry) return null;
-  const value = String(entry.metafield.value);
-  return value === "true" ? true : value === "false" ? false : null;
+  return entry ? String(entry.metafield.value) : null;
+}
+
+/** The checkbox starts unticked: only a choice made in this checkout ticks it. */
+export function consentChecked(metafields: readonly AppMetafieldEntry[]): boolean {
+  return appValue(metafields, "cart", CONSENT_KEY) === "true";
+}
+
+/** Whether the signed-in customer turned refill reminders off in an earlier order. */
+export function remindersOff(metafields: readonly AppMetafieldEntry[]): boolean {
+  return appValue(metafields, "customer", REMINDERS_KEY) === "false";
+}
+
+/** `refill` and `news` are the checkbox with each text; `listed` is a line for buyers already on the list. */
+export type ConsentView = "refill" | "news" | "listed";
+
+export interface ConsentInput {
+  dryFood: boolean;
+  /** The signed-in customer already gets marketing emails. */
+  subscribed: boolean;
+  remindersOff: boolean;
+  canChoose: boolean;
 }
 
 /**
- * Whether the checkbox shows as checked: the choice made in this checkout,
- * else the signed-in customer's saved choice, else on (reminders are on
- * unless a customer turns them off).
+ * What the block shows; null for nothing. A subscriber has nothing to choose,
+ * unless they turned refill reminders off: the dry food box turns them back on.
  */
-export function remindersChecked(metafields: readonly AppMetafieldEntry[]): boolean {
-  return reminderValue(metafields, "cart") ?? reminderValue(metafields, "customer") ?? true;
+export function consentView({ dryFood, subscribed, remindersOff: off, canChoose }: ConsentInput): ConsentView | null {
+  if (subscribed && !dryFood) return null;
+  if (subscribed && !off) return "listed";
+  if (!canChoose) return null;
+  return dryFood ? "refill" : "news";
 }

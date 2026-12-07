@@ -12,6 +12,7 @@ function plan(overrides: Partial<PlanInput> = {}) {
     sent: [],
     optedOut: new Set(),
     withEmail: new Set([dog.customerId]),
+    subscribed: new Set([dog.customerId]),
     channels: ["KLAVIYO", "FLOW"],
     today: TODAY,
     ...overrides,
@@ -32,6 +33,12 @@ describe("planReminders", () => {
 
   it("reports no_email on Klaviyo only", () => {
     expect(outcomes(plan({ withEmail: new Set() }))).toEqual({ KLAVIYO: "no_email", FLOW: "send" });
+  });
+
+  it("skips a customer without a subscription on both channels, even with force", () => {
+    const skipped = { KLAVIYO: "not_subscribed", FLOW: "not_subscribed" };
+    expect(outcomes(plan({ subscribed: new Set() }))).toEqual(skipped);
+    expect(outcomes(plan({ subscribed: new Set(), force: true }))).toEqual(skipped);
   });
 
   it("reports channel_off when Klaviyo has no key", () => {
@@ -70,8 +77,8 @@ describe("countRun", () => {
       sent: [{ ...dog, channel: "FLOW" }],
     });
     expect(countRun(entries, ["KLAVIYO", "FLOW"])).toEqual({
-      KLAVIYO: { sent: 0, alreadySent: 0, optedOut: 1, noEmail: 1, failed: 0 },
-      FLOW: { sent: 0, alreadySent: 1, optedOut: 1, noEmail: 0, failed: 0 },
+      KLAVIYO: { sent: 0, alreadySent: 0, optedOut: 1, noEmail: 1, notSubscribed: 0, failed: 0 },
+      FLOW: { sent: 0, alreadySent: 1, optedOut: 1, noEmail: 0, notSubscribed: 1, failed: 0 },
     });
   });
 

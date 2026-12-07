@@ -2,7 +2,7 @@
 
 | Field     | Value |
 |-----------|-------|
-| Status    | Draft |
+| Status    | In review |
 | Branch    | `feature/037-one-email-checkbox` |
 
 ## Goal
@@ -41,10 +41,10 @@ Today Shopify's box covers marketing and the Refill Radar box covers reminders, 
 ## Decisions
 
 - Unticked by default in every country. Shopify's box came ticked in the United States.
-- A signed-in customer who is already subscribed sees no box, and nothing at all without dry food.
+- A signed-in customer who is already subscribed sees no box, and nothing at all without dry food. The exception is a subscriber who had turned reminders off: with dry food they see the box, the only way to turn them back on.
 - Customers who turned reminders off before keep them off until they tick the dry food box.
 - Business buyers get the news and offers text: they have no refill forecast.
-- A replayed order must not undo a later unsubscribe. The app subscribes only for an order under 24 hours old, and only if the customer's consent hasn't changed since it was placed. Loading past orders never changes consent.
+- A replayed order must not undo a later unsubscribe. The app subscribes only for an order under 24 hours old, and only if the customer hasn't unsubscribed since it was placed. Loading past orders never changes consent.
 - Accelerated checkouts and draft orders can't save the choice, so they show no box.
 
 ## Acceptance criteria
@@ -54,10 +54,10 @@ Today Shopify's box covers marketing and the Refill Radar box covers reminders, 
 - [ ] A new customer who leaves it unticked is not subscribed and gets no reminder, even with dry food
 - [ ] A signed-in subscriber sees no box
 - [ ] An existing subscriber who checks out as a guest with the box unticked stays subscribed
-- [ ] After an unsubscribe, replaying an old order doesn't subscribe the customer again (unit test)
+- [x] After an unsubscribe, replaying an old order doesn't subscribe the customer again (unit test)
 - [ ] Both texts read well in English and Spanish at 375 px, and the box works with the keyboard
 - [ ] Only one email box shows in checkout
-- [ ] Every Admin GraphQL operation is validated; `npm run typecheck`, `npm run lint`, `npm test` and the build pass
+- [x] Every Admin GraphQL operation is validated; `npm run typecheck`, `npm run lint`, `npm test` and the build pass
 
 ## Technical approach
 

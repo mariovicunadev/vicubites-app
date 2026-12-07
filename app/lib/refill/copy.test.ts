@@ -17,7 +17,7 @@ function strings(value: unknown, path = ""): [string, string][] {
     const samples: unknown[][] = [
       args,
       ["a", "b", "c"].slice(0, Math.max(value.length, 1)),
-      value.length === 2 ? ["Klaviyo", { sent: 1, alreadySent: 2, optedOut: 3, noEmail: 4, failed: 5 }] : [{ sent: 1, alreadySent: 2, optedOut: 3, noEmail: 4, failed: 5 }],
+      value.length === 2 ? ["Klaviyo", { sent: 1, alreadySent: 2, optedOut: 3, noEmail: 4, notSubscribed: 6, failed: 5 }] : [{ sent: 1, alreadySent: 2, optedOut: 3, noEmail: 4, notSubscribed: 6, failed: 5 }],
     ];
     for (const sample of samples) {
       try {

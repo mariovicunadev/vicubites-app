@@ -9,7 +9,7 @@ vi.mock("../../db.server", () => ({ default: db }));
 vi.mock("../admin/graphql.server", () => ({ adminGraphql }));
 
 import type { OrderData } from "./orders";
-import { optedOutCustomers, recordPreference } from "./preference.server";
+import { optedOutCustomers, recordPreference, reminderPreference } from "./preference.server";
 
 const shop = "vicubites.myshopify.com";
 const graphql = vi.fn() as never;
@@ -18,9 +18,30 @@ const order: OrderData = {
   processedAt: "2026-11-09T10:00:00Z",
   customerId: "gid://shopify/Customer/1",
   isCompanyPurchase: false,
+  emailConsent: null,
   refillReminders: false,
   lines: [],
 };
+
+describe("reminderPreference", () => {
+  const unset = { ...order, refillReminders: null };
+  const lines = [{ quantity: 1, variantId: "v1", bagGrams: "7000", species: "dog", kcalPerKg: "3600" }];
+
+  it("turns reminders on when the email box was ticked with dry food", () => {
+    expect(reminderPreference({ ...unset, lines, emailConsent: true })).toBe(true);
+  });
+
+  it("changes nothing when the box was left unticked or the order has no dry food", () => {
+    expect(reminderPreference({ ...unset, lines, emailConsent: false })).toBeNull();
+    expect(reminderPreference({ ...unset, lines })).toBeNull();
+    expect(reminderPreference({ ...unset, emailConsent: true })).toBeNull();
+    expect(reminderPreference({ ...unset, lines, emailConsent: true, isCompanyPurchase: true })).toBeNull();
+  });
+
+  it("keeps the choice of earlier checkouts", () => {
+    expect(reminderPreference(order)).toBe(false);
+  });
+});
 
 describe("recordPreference", () => {
   beforeEach(() => {
