@@ -10,21 +10,9 @@ const recent = "2026-12-07T11:30:00Z";
 const email = "demo@example.com";
 
 describe("consentChange", () => {
-  it("sends a recent yes with its date and a recent no", () => {
-    expect(consentChange({ email, state: "SUBSCRIBED", updatedAt: recent }, now)).toEqual({
-      action: "subscribe",
-      email,
-      consentedAt: recent,
-    });
+  it("sends a recent yes and a recent no", () => {
+    expect(consentChange({ email, state: "SUBSCRIBED", updatedAt: recent }, now)).toEqual({ action: "subscribe", email });
     expect(consentChange({ email, state: "UNSUBSCRIBED", updatedAt: recent }, now)).toEqual({ action: "unsubscribe", email });
-  });
-
-  it("moves a date Klaviyo would reject as too new to 10 minutes ago", () => {
-    for (const updatedAt of ["2026-12-07T11:59:58Z", "2026-12-07T12:00:01Z"]) {
-      expect(consentChange({ email, state: "SUBSCRIBED", updatedAt }, now)).toMatchObject({
-        consentedAt: "2026-12-07T11:50:00.000Z",
-      });
-    }
   });
 
   it("sends nothing for other states, old consent or consent with no date", () => {
@@ -37,12 +25,13 @@ describe("consentChange", () => {
 });
 
 describe("consentBody", () => {
-  it("keeps the consent date and skips the confirmation email", () => {
-    const { type, attributes } = consentBody({ action: "subscribe", email, consentedAt: recent }).data;
+  it("subscribes live, with no import date", () => {
+    const { type, attributes } = consentBody({ action: "subscribe", email }).data;
     expect(type).toBe("profile-subscription-bulk-create-job");
-    expect(attributes).toMatchObject({ historical_import: true, custom_source: "Shopify" });
+    expect(attributes).toMatchObject({ custom_source: "Shopify" });
+    expect(attributes).not.toHaveProperty("historical_import");
     expect(attributes.profiles.data[0].attributes.subscriptions).toEqual({
-      email: { marketing: { consent: "SUBSCRIBED", consented_at: recent } },
+      email: { marketing: { consent: "SUBSCRIBED" } },
     });
   });
 

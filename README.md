@@ -122,7 +122,7 @@ email per forecast), turns off Smart Sending and adds UTM tracking. Without
 succeeds.
 
 **Email consent.** When a shopper agrees to marketing emails in Shopify (checkout, newsletter form,
-account sign-in) or unsubscribes there, a webhook sends that choice to Klaviyo with its date. Orders
+account sign-in) or unsubscribes there, a webhook sends that choice to Klaviyo. Orders
 never repeat an old "yes", because Klaviyo's subscribe call would undo an unsubscribe made from one
 of its emails. Klaviyo's own unsubscribes don't travel back to Shopify.
 
@@ -466,6 +466,8 @@ Optional, in the same `.env`:
 
 - `KLAVIYO_PRIVATE_KEY`: a Klaviyo private API key with `events:write`, `lists:write`,
   `profiles:write` and `subscriptions:write`; turns on the Klaviyo events and the consent sync.
+  Set the Klaviyo account's default opt-in to single (Settings → API keys); with double opt-in,
+  shoppers get an extra email asking them to confirm.
 - `HUBSPOT_ACCESS_TOKEN`: the static token of the private HubSpot app in `hubspot/` (company and
   contact scopes); turns on the B2B sync.
 
