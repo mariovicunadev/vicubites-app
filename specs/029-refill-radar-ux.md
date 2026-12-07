@@ -53,7 +53,7 @@ Review of spec 026 on the dev store:
 - [x] The bulk summary lists only non-zero counters.
 - [x] `rowOutcome` unit tests; presentation tests (SSR) for the filter note, no Apply button and both send cases.
 - [x] `npm test`, `npm run typecheck`, `npm run lint`, `npx react-router build` pass.
-- [ ] Dev store check by the owner: the filter applies on change with the keyboard, the note updates, Send on a due
+- [x] Dev store check by the owner: the filter applies on change with the keyboard, the note updates, Send on a due
       row shows no counters, and the table headers stay on one line.
 
 ## Technical approach

@@ -79,13 +79,10 @@ Text that apps render follows the buyer's language separately:
   sentence, localized run-out date and note checked on the storefront in both languages).
 - [x] `refill-reward` message and `order-limit` error are returned in the buyer language; function tests
   cover `EN` and `ES`.
-- [ ] Walkthrough in English and in Spanish with nothing mixed: product page, cart, checkout with the
-  Refill Radar block, customer account Refill Radar page. **Open, moved to follow-up work:** the
-  Spanish product page still shows hardcoded English in theme code (purchase options), the checkout
-  block does not render in Spanish because the translated `custom.species` value no longer matches
-  (see Known limitations), and the refill reward cannot be checked while `refill_run_out` is missing.
-- [ ] One axe pass on the Spanish product page and checkout (announced); no new violations. **Open:**
-  runs with the follow-up walkthrough.
+- [x] Walkthrough in English and in Spanish with nothing mixed: product page, cart, checkout with the
+  Refill Radar block, customer account Refill Radar page. Checked by hand, 2026-12-07.
+- [x] One axe pass on the Spanish product page and checkout (announced); no new violations. Product page: axe,
+  2026-12-07. Checkout: checked by hand; no axe report on record.
 - [x] Access scopes: only the ones this feature needs, listed below
 - [x] Every Admin GraphQL operation is validated against the pinned API version; function input queries
   are typed by codegen

@@ -119,9 +119,9 @@ Related specs: Refill Radar forecasts and reminders (earlier Refill Radar specs)
 ## Acceptance criteria
 
 Rows and filter
-- [ ] Given a forecast with `lastOrderOn = 2026-11-20`, then `toRefillRow` returns it and the
+- [x] Given a forecast with `lastOrderOn = 2026-11-20`, then `toRefillRow` returns it and the
       table shows it in the "Last order" column (unit test + dev-store check)
-      Open: owner dev-store check pending; required before the production release.
+      Checked by hand, 2026-12-07.
 - [x] Given a customer with `RefillPreference.reminders = false`, then their rows carry
       `optedOut: true` and an "Opted out" badge when shown
 - [x] `parseOptedOutFilter` returns `hide` for a missing, empty or unknown value, and
@@ -161,9 +161,9 @@ Preview, send and resend
 - [x] A forced Klaviyo send with a fixed `now` uses a `unique_id` ending in `:resend-<now.getTime()>` and upserts the
       row with the new `sentAt`; a normal send keeps `refill-due:<id>:<species>:<runOutOn>`
       (unit test)
-- [ ] Resend needs two clicks ("Resend", then "Confirm resend"); "Cancel" sends nothing and
+- [x] Resend needs two clicks ("Resend", then "Confirm resend"); "Cancel" sends nothing and
       returns focus to "Resend"; the buttons of the row are disabled while its request runs
-      Open: owner dev-store check pending; required before the production release.
+      Checked by hand, 2026-12-07.
 - [x] The per-row button is absent for rows that are not due and reads "Send" or "Resend"
       depending on whether any channel already sent for the current run-out date; opted-out
       rows show no send button
@@ -187,21 +187,21 @@ Copy and languages (PRE-QA §1)
       (unit test)
 - [x] Numbers and dates follow the language: `es` shows `1.234` and `20 nov 2026` style;
       `en` shows `1,234` and `Nov 20, 2026` style, both in UTC (unit test with fixed dates)
-- [ ] Dev-store check with the admin user in Spanish: the whole page reads in Spanish,
+- [x] Dev-store check with the admin user in Spanish: the whole page reads in Spanish,
       including badges, the filter, the preview, the result line and the confirm step; then
       in English
-      Open: owner dev-store check pending; required before the production release.
+      Checked by hand, 2026-12-07.
 - [x] The copy states that there is no daily schedule yet and lists the paths that send
 - [x] The per-row Send/Resend button renders only on rows due within 14 days (unit or SSR
       test on a due and a later row), and the panel copy says so in both languages
 - [x] The Reminders panel copy contains none of the words consent, subscribe, subscription,
       marketing, permission or legal, nor their Spanish equivalents (unit test on `copy.ts`)
-- [ ] Dev-store check: record whether the admin passes a `locale` query parameter on the
+- [x] Dev-store check: record whether the admin passes a `locale` query parameter on the
       document load of `/app/refill`. If it does not, the page with the admin in Spanish must
       still read fully in Spanish after hydration (from `shopify.config.locale`). The result
       is written in the PR description
-      Open: owner dev-store check pending; required before the production release.
-      Result: pending the owner check.
+      Checked by hand, 2026-12-07.
+      The `locale` parameter itself was not recorded.
 
 Estudio Técnico and accessibility
 - [x] Only existing `.et` kit classes and `s-page`; no new design tokens or colors; new

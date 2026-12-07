@@ -79,7 +79,7 @@ reads orders and stores the forecast on the customer), `write_pixels` and `read_
 
 **Protected customer data.** Refill Radar works on the order's customer ID (level 1). The one
 level 2 field it reads is the email of a customer who is due soon, at send time, to address the
-Klaviyo event; the app never stores it, so the admin page shows customers by ID and links to
+Klaviyo event, or of a customer whose email consent changed; the app never stores it, so the admin page shows customers by ID and links to
 them. The B2B sync reads company contacts' emails the same way, at sync time, and keeps contacts
 by their Shopify ID. The app uses custom distribution, which makes levels 1 and 2 available without a review. `read_orders` covers
 the last 60 days of orders; a store with a longer history would add `read_all_orders`.
@@ -121,6 +121,11 @@ email per forecast), turns off Smart Sending and adds UTM tracking. Without
 `KLAVIYO_PRIVATE_KEY` the admin page shows Klaviyo as not connected and the webhook still
 succeeds.
 
+**Email consent.** When a shopper agrees to marketing emails in Shopify (checkout, newsletter form,
+account sign-in) or unsubscribes there, a webhook sends that choice to Klaviyo with its date. Orders
+never repeat an old "yes", because Klaviyo's subscribe call would undo an unsubscribe made from one
+of its emails. Klaviyo's own unsubscribes don't travel back to Shopify.
+
 **Shopify Flow.** The same due-soon forecasts fire the app's `Refill due` Flow trigger
 (`extensions/refill-due-trigger/`), with the customer and the forecast (species, run-out date,
 days left, basis) as typed fields. Staff build their own workflows on it (the demo tags the
@@ -158,7 +163,7 @@ copies in sync.
 A production setup would also:
 - send from the brand's own domain, authenticated with SPF, DKIM and DMARC (a free mailbox
   address as sender lands in spam);
-- install Klaviyo's Shopify integration, so these events merge into profiles that carry email
+- install Klaviyo's Shopify integration, which also brings order history and existing customers'
   consent;
 - run the due-soon check on a schedule: today a forecast that becomes due without a new order
   waits for the next manual send.
@@ -459,8 +464,8 @@ shopify app dev            # links the app, starts a tunnel and opens it in the 
 
 Optional, in the same `.env`:
 
-- `KLAVIYO_PRIVATE_KEY`: a Klaviyo private API key with `events:write`; turns on the Klaviyo
-  events.
+- `KLAVIYO_PRIVATE_KEY`: a Klaviyo private API key with `events:write`, `lists:write`,
+  `profiles:write` and `subscriptions:write`; turns on the Klaviyo events and the consent sync.
 - `HUBSPOT_ACCESS_TOKEN`: the static token of the private HubSpot app in `hubspot/` (company and
   contact scopes); turns on the B2B sync.
 

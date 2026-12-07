@@ -1,11 +1,12 @@
 import { retryAfterSeconds, wait } from "../http/retry";
+import { consentBody, type ConsentChange, type KlaviyoConsentBody } from "./consent";
 import { KLAVIYO_REVISION, type KlaviyoEventBody } from "./event";
 
 export { retryAfterSeconds };
 
-const EVENTS_URL = "https://a.klaviyo.com/api/events";
+const API_URL = "https://a.klaviyo.com/api";
 
-/** Attempts per event when Klaviyo answers 429 (rate limited). */
+/** Attempts per request when Klaviyo answers 429 (rate limited). */
 const MAX_ATTEMPTS = 3;
 
 export class KlaviyoError extends Error {
@@ -23,18 +24,30 @@ export interface KlaviyoClientOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
+/** Sends one event. */
+export function createKlaviyoEvent(apiKey: string, body: KlaviyoEventBody, options?: KlaviyoClientOptions): Promise<void> {
+  return post(apiKey, "events", body, options);
+}
+
+/** Subscribes or unsubscribes one email address. Klaviyo applies it in the background. */
+export function sendKlaviyoConsent(apiKey: string, change: ConsentChange, options?: KlaviyoClientOptions): Promise<void> {
+  const job = change.action === "subscribe" ? "create" : "delete";
+  return post(apiKey, `profile-subscription-bulk-${job}-jobs`, consentBody(change), options);
+}
+
 /**
- * Sends one event. Klaviyo answers 202 once the event is accepted for
- * processing; 429 is retried after `Retry-After`; anything else throws with
- * Klaviyo's error detail (which never contains the private key).
+ * Klaviyo answers 202 once a request is accepted for processing; 429 is
+ * retried after `Retry-After`; anything else throws with Klaviyo's error
+ * detail (which never contains the private key).
  */
-export async function createKlaviyoEvent(
+async function post(
   apiKey: string,
-  body: KlaviyoEventBody,
+  path: string,
+  body: KlaviyoEventBody | KlaviyoConsentBody,
   { fetch: send = fetch, sleep = wait }: KlaviyoClientOptions = {},
 ): Promise<void> {
   for (let attempt = 1; ; attempt++) {
-    const response = await send(EVENTS_URL, {
+    const response = await send(`${API_URL}/${path}`, {
       method: "POST",
       headers: {
         Authorization: `Klaviyo-API-Key ${apiKey}`,
