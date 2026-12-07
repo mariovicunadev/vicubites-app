@@ -2,7 +2,7 @@
 
 | Field     | Value |
 |-----------|-------|
-| Status    | In review |
+| Status    | Done |
 | Branch    | `feature/037-one-email-checkbox` |
 
 ## Goal
@@ -49,14 +49,14 @@ Today Shopify's box covers marketing and the Refill Radar box covers reminders, 
 
 ## Acceptance criteria
 
-- [ ] A cart with dry food shows the Refill Radar text; a cart with only treats shows the other one; changing the cart changes the text
-- [ ] A new customer who ticks the box ends subscribed in Shopify and Klaviyo
-- [ ] A new customer who leaves it unticked is not subscribed and gets no reminder, even with dry food
-- [ ] A signed-in subscriber sees no box
-- [ ] An existing subscriber who checks out as a guest with the box unticked stays subscribed
+- [x] A cart with dry food shows the Refill Radar text; a cart with only treats shows the other one; changing the cart changes the text
+- [x] A new customer who ticks the box ends subscribed in Shopify and Klaviyo
+- [x] A new customer who leaves it unticked is not subscribed and gets no reminder, even with dry food
+- [x] A signed-in subscriber sees no box
+- [x] An existing subscriber who checks out as a guest with the box unticked stays subscribed
 - [x] After an unsubscribe, replaying an old order doesn't subscribe the customer again (unit test)
-- [ ] Both texts read well in English and Spanish at 375 px, and the box works with the keyboard
-- [ ] Only one email box shows in checkout
+- [x] Both texts read well in English and Spanish at 375 px, and the box works with the keyboard
+- [x] Only one email box shows in checkout
 - [x] Every Admin GraphQL operation is validated; `npm run typecheck`, `npm run lint`, `npm test` and the build pass
 
 ## Technical approach
@@ -70,7 +70,7 @@ Today Shopify's box covers marketing and the Refill Radar box covers reminders, 
 
 1. Deploy the backend, then the extension.
 2. Place the block under the contact details in the checkout editor.
-3. Turn off Shopify's email box in Settings → Checkout.
+3. In Settings → Checkout → Marketing opt-in, set Email to "Sign-in only".
 
 ## References
 
@@ -79,5 +79,5 @@ Today Shopify's box covers marketing and the Refill Radar box covers reminders, 
 
 ## Risks and open questions
 
-- Confirm that turning off Shopify's box leaves the account sign-in box and the newsletter form as they are.
+- "Sign-in only" keeps the box at account sign-in. The newsletter form doesn't depend on this setting.
 - If the app is down, the choice stays on the order and Shopify retries the webhook for 4 hours.
