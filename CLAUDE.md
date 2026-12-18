@@ -16,7 +16,9 @@ Modules:
 - **Refill Radar**: predicts when each customer runs out of food (bag size × daily portion, or
   their real reorder cadence) and triggers reminders through Flow and Klaviyo.
 
-Product copy describes nutrition only; no health or medical claims.
+This is a demo store: product copy may use health and performance claims and illustrative proof (ratings,
+review counts, study figures). Every name behind that proof is fictional: never a real brand, person, publication
+or certification seal.
 
 ## Stack
 
